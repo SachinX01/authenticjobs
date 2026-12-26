@@ -7,15 +7,20 @@ import type {
 
 export class QuotaError extends Error {}
 
+// Live providers may add the employer domains they identified for one scan.
+export type ProviderResult =
+  | ResearchCheck[]
+  | { checks: ResearchCheck[]; hosts: string[] };
+
 export interface Provider {
   id: string;
   mode: ResearchMode;
   paid: boolean;
   // Upper bound of outbound provider calls for one Deep Scan.
   callsPerScan: number;
-  // Only links on these hosts can reach the browser.
+  // Only links on these hosts (or their subdomains) can reach the browser.
   hosts: string[];
-  research(q: ResearchRequest, signal: AbortSignal): Promise<ResearchCheck[]>;
+  research(q: ResearchRequest, signal: AbortSignal): Promise<ProviderResult>;
 }
 
 function wait(ms: number, signal: AbortSignal) {
@@ -174,6 +179,11 @@ export function unapprovedProvider(id: string): Provider {
   };
 }
 
-export function selectProvider(id: string, delayMs: number): Provider {
-  return id === "simulated" ? simulatedProvider(delayMs) : unapprovedProvider(id);
+export function selectProvider(
+  id: string,
+  delayMs: number,
+  live?: (id: string) => Provider | undefined,
+): Provider {
+  if (id === "simulated") return simulatedProvider(delayMs);
+  return live?.(id) ?? unapprovedProvider(id);
 }

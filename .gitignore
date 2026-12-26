@@ -6,3 +6,5 @@ dist/
 playwright-report/
 pilot/private/
 *.zip
+dist-demo/
+.cache/

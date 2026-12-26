@@ -136,14 +136,16 @@ Candidates to evaluate in Phase 11 include Node.js with Express on Firebase Func
 
 *Requires the Phase 10 report contract. Use simulated provider responses until provider choices are made.*
 
-- [x] Compared options A–C. **Interim choice: Option A, simulated provider only.** Live providers are still awaiting approval. Recorded settings:
+- [x] Compared options A–C. **Choice for the hackathon: Option A with Tavily's free tier** (1,000 credits a month, no card). About 70 planned test and demo scans use roughly 210 credits. The simulated provider remains the offline fallback. Recorded settings:
 
   | Setting | Current value |
   | --- | --- |
-  | Provider | `simulated-fixtures`: fictional employers on reserved `.example` hosts. Any other `RESEARCH_PROVIDER` value refuses to run |
+  | Provider | `tavily` ([adapter](server/tavily.ts)): three basic searches per scan (presence, fraud alerts and press, listings on known job boards). `simulated`: fictional `.example` fixtures. Any other value refuses to run |
+  | Links shown | Curated directory domains, the employer domain found by name match, and known profile, job-board, ATS, news and government hosts |
   | Allowed fields | `requestId`, `employer` (required), `role`, `city`, `vacancyId`. Unknown keys and values that look like an email, URL, phone, Aadhaar or credential are rejected |
   | Quotas and caps | 10 requests per minute per IP, 6 provider calls per scan, monthly cap off (`RESEARCH_MONTHLY_CALLS`). Paid providers also need `RESEARCH_PAID_CALLS=enabled` and a monthly cap |
-  | Retention | In-memory only. Public employer facts are cached for 7 days with check dates and expiry. Vacancy results are not cached. Request bodies are never logged |
+  | Retention | Public employer facts and monthly usage are saved to `.cache/research.json` (ignored by Git), with check dates and a 7-day expiry. Vacancy results are not cached. Request bodies and keys are never logged |
+  | Demo cap | `RESEARCH_MONTHLY_CALLS=600` provider calls, which is at most 600 Tavily credits |
   | Fallback | Timeout or provider failure returns unavailable checks or dated expired facts, marked incomplete. Quota returns 429. The browser shows Deep Scan incomplete with retry |
 
 - [x] Added the [research endpoint](server/handler.ts) (`POST /api/research`) with a [shared schema](src/domain/research.ts), environment-only keys, a provider host allowlist, removal of links to unapproved hosts, cancellation, an 8 s provider timeout, a 2 KB body limit, origin checks, rate limits and per-scan and monthly caps. Providers call only fixed APIs. No arbitrary URL fetching. The [server](server/index.mjs) listens on loopback.

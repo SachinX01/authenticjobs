@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync } from "node:fs";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 // Keep the model, worker and embedded WASM on the application's origin.
 mkdirSync("public/ocr", { recursive: true });
 for (const source of [
@@ -23,6 +23,17 @@ const api = {
 export default defineConfig(({ mode }) => {
   // `--mode research` enables the Deep Scan research endpoint in the client.
   // Default builds leave it unset and report public research as unavailable.
-  if (mode === "research") process.env.VITE_RESEARCH_URL ??= "/api/research";
+  if (mode === "research") {
+    process.env.VITE_RESEARCH_URL ??= "/api/research";
+    // Name the destination shown in the consent preview. Only the provider
+    // name is read here. Keys are never exposed to the client bundle.
+    const provider =
+      process.env.RESEARCH_PROVIDER ??
+      loadEnv(mode, process.cwd(), "RESEARCH_PROVIDER").RESEARCH_PROVIDER;
+    process.env.VITE_RESEARCH_DESTINATIONS ??=
+      provider === "tavily"
+        ? "AuthenticateJobs research server|Tavily Search API (search text only: employer, role, city, vacancy ID)"
+        : "AuthenticateJobs research service (simulated fixtures, no external providers)";
+  }
   return { server: { proxy: api }, preview: { proxy: api } };
 });

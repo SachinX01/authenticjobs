@@ -1,7 +1,6 @@
 import {
   checkIds,
   employerFacts,
-  safeLink,
   validateRequest,
   type ResearchCheck,
   type ResearchResponse,
@@ -9,9 +8,29 @@ import {
 import type { ResearchConfig } from "./config.ts";
 import { QuotaError, type Provider } from "./providers.ts";
 
+// Optional persistence for the cache and monthly usage, so restarts during a
+// demo neither repeat paid lookups nor reset the spending cap.
+export interface Store {
+  load(): { cache?: [string, Cached][]; usage?: { month: string; calls: number } } | undefined;
+  save(state: { cache: [string, Cached][]; usage: { month: string; calls: number } }): void;
+}
+// HTTPS links only, on an approved host or one of its subdomains.
+export function allowedLink(url: string, hosts: string[]) {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.toLowerCase();
+    return (
+      u.protocol === "https:" && !u.username && !u.password && !u.port &&
+      hosts.some((d) => h === d || h.endsWith("." + d))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const maxBodyBytes = 2048;
 type Log = (event: Record<string, unknown>) => void;
-interface Cached {
+export interface Cached {
   checks: ResearchCheck[];
   expiresAt: number;
 }
@@ -33,11 +52,23 @@ const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
 export function createHandler(
   config: ResearchConfig,
   provider: Provider,
-  { now = () => Date.now(), log = ((e) => console.log(JSON.stringify(e))) as Log } = {},
+  {
+    now = () => Date.now(),
+    log = ((e) => console.log(JSON.stringify(e))) as Log,
+    store,
+  }: { now?: () => number; log?: Log; store?: Store } = {},
 ) {
   const hits = new Map<string, number[]>();
-  const cache = new Map<string, Cached>();
-  const usage = { month: "", calls: 0 };
+  const saved = store?.load();
+  const cache = new Map<string, Cached>(saved?.cache ?? []);
+  const usage = { month: "", calls: 0, ...saved?.usage };
+  const persist = () => {
+    try {
+      store?.save({ cache: [...cache], usage: { month: usage.month, calls: usage.calls } });
+    } catch {
+      log({ event: "store", error: "save failed" });
+    }
+  };
   const ttl = config.cacheTtlDays * 86400000;
 
   function limited(ip: string) {
@@ -54,7 +85,8 @@ export function createHandler(
     if (usage.month !== month) Object.assign(usage, { month, calls: 0 });
     return usage;
   }
-  function sanitize(checks: ResearchCheck[]) {
+  function sanitize(checks: ResearchCheck[], extraHosts: string[] = []) {
+    const hosts = [...provider.hosts, ...extraHosts];
     const at = new Date(now()).toISOString();
     const out: ResearchCheck[] = [];
     for (const id of checkIds) {
@@ -63,7 +95,7 @@ export function createHandler(
         out.push({ id, status: "not checked", summary: "Not checked.", sources: [] });
         continue;
       }
-      const sources = c.sources.filter((s) => safeLink(s.url, provider.hosts));
+      const sources = c.sources.filter((s) => allowedLink(s.url, hosts));
       const dropped =
         sources.length < c.sources.length &&
         !sources.length &&
@@ -175,7 +207,10 @@ export function createHandler(
     const signal = AbortSignal.any([request.signal, timeout]);
     month.calls += provider.callsPerScan;
     try {
-      const checks = sanitize(await provider.research(q, signal));
+      const result = await provider.research(q, signal);
+      const checks = Array.isArray(result)
+        ? sanitize(result)
+        : sanitize(result.checks, result.hosts);
       cache.set(key, {
         checks: checks.filter(
           (c) =>
@@ -185,11 +220,13 @@ export function createHandler(
         expiresAt: now() + ttl,
       });
       if (cache.size > 1000) cache.delete(cache.keys().next().value!);
+      persist();
       return respond(checks, {}, "provider");
     } catch (error) {
       if (request.signal.aborted) return finish(new Response(null, { status: 499 }), { reason: "cancelled" });
       if (error instanceof QuotaError)
         return finish(json(429, { error: "quota" }), { reason: "provider quota" });
+      persist();
       const reason = timeout.aborted ? "timeout" : "unavailable";
       // Serve dated but expired employer facts rather than nothing.
       const stale = cached?.checks ?? [];

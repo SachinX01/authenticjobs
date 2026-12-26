@@ -21,6 +21,8 @@ const research = spawn(process.execPath, ["server/index.mjs"], {
   env: {
     ...process.env,
     PORT: String(researchPort),
+    RESEARCH_PROVIDER: "simulated",
+    RESEARCH_CACHE_FILE: join(tmpdir(), "authenticatejobs-cache-" + researchPort + ".json"),
     RESEARCH_SIMULATED_DELAY_MS: "1200",
     RESEARCH_RATE_PER_MINUTE: "120",
   },
@@ -35,6 +37,7 @@ await new Promise((resolve, reject) => {
   research.on("exit", reject);
 });
 process.env.RESEARCH_PORT = String(researchPort);
+process.env.RESEARCH_PROVIDER = "simulated";
 const vite = await createServer({
   mode: "research",
   server: { host: "127.0.0.1", port: await free(), strictPort: true },
