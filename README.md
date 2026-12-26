@@ -1,10 +1,101 @@
-# AuthenticateJobs
+# authenticjobs
+
+> An India-focused recruitment safety web app to verify job offers, inspect recruiter messages, log evidence, and catch fee or document requests before you reply.
+
+**Built for:** [HyperLearningTech Winter Hackathon '26](https://hackathon.hyperlearningtech.in/)  
+**Team:** Bit by Byte  
+**Registration ID:** `HLT-W26-26WPY`
+
+---
+
+## Problem
+
+Job seekers in India increasingly face recruitment scams that go beyond fake job listingsΓÇösuch as impersonated recruiters on WhatsApp/email, look-alike domains, urgent "registration fee" or "security deposit" demands, and premature requests for sensitive documents (Aadhaar, PAN, bank details, OTPs).
+
+Most existing tools only scan the **initial job post** and surface technical warnings, leaving candidates on their own after they apply.
+
+## Our Solution
+
+**authenticjobs** is an India-focused web app that helps candidates verify employers, inspect recruiter messages and offer letters, log evidence across hiring stages, and take clear, practical safety steps throughout the entire hiring process.
+
+- **Real-time verification:** Live checks against official company details, domains, known scam patterns, and suspicious contact identifiers.
+- **Evidence & community powered:** Save hiring timelines and evidence in one place while benefiting from shared community scam reports and alerts.
+
+---
+
+## Existing Systems & Our Opportunity
+
+| Capability | Fake Job Detector India | JobScamScore | VeriJob | LoopCV Job Scam Detector | **authenticjobs** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Text, URL & screenshot analysis | Basic | Yes | Yes (URL/email/text) | Limited | **Yes** |
+| Company / careers-page verification | ΓÇö | Yes | Yes | ΓÇö | **Yes (India-focused)** |
+| Technical domain & impersonation checks | ΓÇö | Yes | Yes | ΓÇö | **Translated to plain steps** |
+| Offer-letter verification | ΓÇö | ΓÇö | ΓÇö | ΓÇö | **Yes** |
+| Post-application / follow-up tracker | ΓÇö | ΓÇö | ΓÇö | ΓÇö | **Yes** |
+| Pre-payment / document-sharing guard | ΓÇö | ΓÇö | ΓÇö | ΓÇö | **Yes** |
+| Regional-language & India focus | Yes | ΓÇö | ΓÇö | ΓÇö | **Yes** |
+| Actionable, plain-language guidance | ΓÇö | Partial | ΓÇö | ΓÇö | **Yes** |
+
+### 1. Fake Job Detector India
+- **Opportunity for our system:** Move beyond analyzing the initial job advertisement. Help candidates independently verify the employer, check subsequent recruiter messages, and manage risks throughout the hiring process.
+
+### 2. JobScamScore
+One of the strongest direct competitors.
+- **Existing features:**
+  - Text, URL, and screenshot analysis.
+  - Company authentication and careers-page verification.
+  - Recruiter identity and contact checks.
+  - Salary benchmarking.
+  - Domain intelligence and fraud database checks.
+  - Community scam reports and alerts.
+  - Evidence-based explanations and recommended actions.
+- **Opportunity for our system:** Instead of trying to reproduce all 50 checks, provide a simpler, India-focused experience with regional-language support, ongoing offer verification, and personalized safety actions.
+
+### 3. VeriJob
+- **Existing features:**
+  - Job URL and email/text analysis.
+  - Look-alike domain and company impersonation detection.
+  - Domain age and email infrastructure checks.
+  - Similarity matching against known scam patterns.
+  - Suspicious contact identifier lookup.
+  - Community scan history and threat intelligence.
+  - Employer verification and business API offerings.
+- **Opportunity for our system:** Translate technical cybersecurity findings into practical instructions that an ordinary job seeker can understand and follow. Focus on helping the candidate complete verification, not merely identifying suspicious technical indicators.
+
+### 4. LoopCV Job Scam Detector
+- **Opportunity for our system:** Build a dedicated recruitment safety platform with screenshot and offer-letter analysis, employer verification, and ongoing protection after the candidate applies.
+
+---
+
+## What We Are Building
+
+- **Universal Job & Recruiter Message Scanner:** Analyze job descriptions, URLs, recruiter messages, and screenshots to flag impersonation, unrealistic offers, and red-flag phrases with plain-language next steps.
+- **Official Company & Offer Letter Verification Directory:** Cross-check employers, official careers pages, domains, and offer-letter details to confirm authenticity before trusting an offer.
+- **Continuous Recruitment Safety Tracker:** Track every stage after you applyΓÇölogging calls, emails, WhatsApp chats, and evidence so risks are caught throughout the hiring journey.
+- **Before You Pay / Before You Share:** Guided pre-action checklist triggered whenever a recruiter asks for fees, deposits, OTPs, or sensitive identity documents.
+- **Suspicious Contact Lookup:** Quickly check phone numbers, email addresses, domains, or UPI IDs against known suspicious identifiers.
+- **Community:** Shared scam reports and alerts so candidates can warn others about emerging recruitment scams.
+
+---
+
+## Future Scope
+
+- **ML Model:** Train a dedicated machine-learning model to detect evolving scam patterns across job posts, recruiter messages, and offer letters (including regional languages).
+- **Extension Tool:** Browser/messaging extension for instant one-click verification while browsing job portals or reviewing recruiter messages.
+
+---
+
+## Tech Stack
+
+React 19, TypeScript, Vite, PDF.js and Tesseract.js (local OCR) in the browser. IndexedDB for the optional local tracker. A small Node.js research endpoint (simulated provider) for Deep Scan. Vitest, Playwright and axe-core for testing. Static hosting configured for Firebase Hosting.
+
+## Getting Started
 
 Local English recruitment screening MVP. See the [release decision and pilot protocol](pilot/REPORT.md). Run `npm ci` then `npm run dev -- --host 127.0.0.1`. Tested on Node 26.13.0. No keys or account required.
 
 Run `npm test`, `npm run lint` and `npm run build` (includes type checking). For browser checks, keep the dev server on port 5173 and run `npm run test:browser` with Microsoft Edge installed.
 
-## Assessment policy v1.4
+### Assessment policy v1.4
 
 The scanner applies English patterns in src/domain/scan.ts and reads severity explanations and advice from src/data/rules.json. Update the rules version and regression tests when changing behavior.
 
@@ -16,7 +107,7 @@ The scanner applies English patterns in src/domain/scan.ts and reads severity ex
 
 See [path.md](path.md) for remaining scope and release gates.
 
-## Deep Scan
+### Deep Scan
 
 **Run Deep Scan** builds one report from local rules, the employer directory and optional public research ([report model](src/domain/report.ts), [report page](src/pages/Report.tsx)). The default build has research turned off. Its reports are marked Deep Scan incomplete, and external checks show Not checked.
 
@@ -24,30 +115,30 @@ To try research with simulated fixtures, open two terminals. Run `npm run resear
 
 Before anything is sent, the consent preview shows the exact JSON. It contains only the employer, role, city and vacancy ID. Server settings come from environment variables: `RESEARCH_PROVIDER` (only `simulated` runs), `RESEARCH_PAID_CALLS`, `RESEARCH_PER_SCAN_CALLS`, `RESEARCH_MONTHLY_CALLS`, `RESEARCH_RATE_PER_MINUTE`, `RESEARCH_TIMEOUT_MS`, `RESEARCH_CACHE_DAYS`, `RESEARCH_ALLOWED_ORIGINS` and `RESEARCH_TRUST_PROXY`. Keep provider keys in the server environment. Never put them in `VITE_` variables. Run `npm run test:deepscan` with Edge installed. It starts both servers on free ports. See [path.md](path.md) Phase 11 for the recorded limits.
 
-## Local file scanning
+### Local file scanning
 
-Choose Scanner → File. The browser reads PNG, JPEG, WebP and PDF files up to 10 MB. PDF.js reads selectable text from up to ten pages. English Tesseract OCR runs on screenshots and, with consent, pages without selectable text. For images embedded on pages with selectable text, enable Also read images on PDF pages with text before choosing the file. This can duplicate text. Review it before scanning. Check the editable preview carefully, especially amounts and contact details. The preview discloses skipped pages and truncation at 30,000 characters.
+Choose Scanner ΓåÆ File. The browser reads PNG, JPEG, WebP and PDF files up to 10 MB. PDF.js reads selectable text from up to ten pages. English Tesseract OCR runs on screenshots and, with consent, pages without selectable text. For images embedded on pages with selectable text, enable Also read images on PDF pages with text before choosing the file. This can duplicate text. Review it before scanning. Check the editable preview carefully, especially amounts and contact details. The preview discloses skipped pages and truncation at 30,000 characters.
 
 Vite copies the English model, core and worker from installed packages to the generated public/ocr directory. Serve the complete dist directory at the site root. A first OCR scan needs the local server to supply these assets. There is no external OCR API or raw file storage. Reading times out after two minutes per processing stage, excluding the OCR decision. File and rendering limits are in src/domain/files.ts.
 
 Run `npm run test:files` with Edge and the dev server running on port 5173. Set APP_URL to the local preview origin to test the production build.
 
 
-## Employer and contact checks
+### Employer and contact checks
 
-The [directory](src/data/employers.json) now contains 25 sourced employers. Missing email domain information remains unknown. The three initial India records were reviewed on 27 December 2026 against [TCS](https://www.tcs.com/careers/india/recruitment-fraud-alert), [Infosys](https://www.infosys.com/careers/apply/recruitment-fraud-alert.html) and [Wipro](https://careers.wipro.com/content/Fraud-Awareness/?locale=en_US). Use the employers’ alert pages to locate current offer validation routes. Hiring domains are compared separately from web hosts. A visible address is not proof of sender identity.
+The [directory](src/data/employers.json) now contains 25 sourced employers. Missing email domain information remains unknown. The three initial India records were reviewed on 27 December 2026 against [TCS](https://www.tcs.com/careers/india/recruitment-fraud-alert), [Infosys](https://www.infosys.com/careers/apply/recruitment-fraud-alert.html) and [Wipro](https://careers.wipro.com/content/Fraud-Awareness/?locale=en_US). Use the employersΓÇÖ alert pages to locate current offer validation routes. Hiring domains are compared separately from web hosts. A visible address is not proof of sender identity.
 
-Before launch and periodically after, inspect each employer’s careers page and recruitment notice. Record the specific source, scope and actual review date in src/data/employers.json. Never infer email domains from website addresses. Update the host allowlist in src/components/Official.tsx when required, retire unsupported claims and increment the directory version. Recheck the [I4C repository](https://cybercrime.gov.in/Webform/suspect_search_repository.aspx), [website search](https://cybercrime.gov.in/Webform/suspect_search_websites.aspx), [reporting route](https://cybercrime.gov.in/Webform/cyber_suspect.aspx) and [national portal](https://cybercrime.gov.in/). Direct links may be unavailable. Test them in India before the pilot. Never automate the search or CAPTCHA. Payment identifiers support copying only.
+Before launch and periodically after, inspect each employerΓÇÖs careers page and recruitment notice. Record the specific source, scope and actual review date in src/data/employers.json. Never infer email domains from website addresses. Update the host allowlist in src/components/Official.tsx when required, retire unsupported claims and increment the directory version. Recheck the [I4C repository](https://cybercrime.gov.in/Webform/suspect_search_repository.aspx), [website search](https://cybercrime.gov.in/Webform/suspect_search_websites.aspx), [reporting route](https://cybercrime.gov.in/Webform/cyber_suspect.aspx) and [national portal](https://cybercrime.gov.in/). Direct links may be unavailable. Test them in India before the pilot. Never automate the search or CAPTCHA. Payment identifiers support copying only.
 
-## Private jobs and recovery
+### Private jobs and recovery
 
 After assessment choose Save to tracker and specify a new or existing job. Only Save on this device writes the summary. IndexedDB database jobshield v1 indexes jobs by updatedAt and stage. Add future migration steps under onupgradeneeded. Repeated warnings share a rule ID. Later clean scans cannot clear open warnings. Record a redacted source and reason for resolution. Evidence is self-reported and cannot be authenticated by the app. A new occurrence reopens the warning.
 
 Browser storage is not separately encrypted. Avoid personal details in labels and notes. Filtering cannot remove every secret. Anyone using this browser profile may see saved records. Delete one job or clear all in Tracker. Clearing site data also removes local records. There is no server backup or sync. Protect or remove downloaded JSON, printouts and clipboard copies separately.
 
-Recovery choices are temporary. The printable plan uses preset notes and reference labels to avoid collecting sensitive details. No automatic report or feedback is sent. Privacy → Private feedback downloads a file of preset topic, perspective and clarity choices for optional private sharing with a pilot coordinator.
+Recovery choices are temporary. The printable plan uses preset notes and reference labels to avoid collecting sensitive details. No automatic report or feedback is sent. Privacy ΓåÆ Private feedback downloads a file of preset topic, perspective and clarity choices for optional private sharing with a pilot coordinator.
 
-## Production checks and hosting
+### Production checks and hosting
 
 1. In a clean checkout run `npm ci`, `npm run lint`, `npm test`, `npm audit` and `npm run build`. The build includes TypeScript checks.
 2. Run `npx vite preview --host 127.0.0.1 --port 4173`. In a separate PowerShell window set `$env:APP_URL="http://127.0.0.1:4173"`. Run `npm run test:browser`, `npm run test:files`, `npm run test:journeys` and `npm run test:accessibility` with Edge installed. Browser tests use isolated profiles and synthetic data. Check keyboard focus, screen reader output and print layout manually as well.
@@ -56,9 +147,13 @@ Recovery choices are temporary. The printable plan uses preset notes and referen
 
 Run `npm run test:preview` after building to run all Edge suites against a temporary loopback server that closes automatically. Use `npm run evaluate` and `npm run evaluate -- pilot/holdout.json` for the two synthetic sets. See [pilot evidence](pilot/REPORT.md) for interpretation and private input format.
 
-## Pilot checklist
+### Pilot checklist
 
 - Reconfirm official reporting guidance including 1930 and the portal with current Indian government sources. Review [RBI fraud reporting guidance](https://rbi.org.in/commonman/images/FAME202426022024.pdf). Check the contact links without sending test complaints.
 - Use independently labeled English cases covering ordinary outreach, impersonation, later fees, credential requests and ambiguous evidence. Track misses, false warnings and unknown checks per category. Do not infer accuracy from synthetic regression tests.
 - Observe placement staff and job seekers completing verification and recovery tasks. Record whether the next action was clear. Collect no private messages. Review accessibility with assistive technology and evaluate OCR errors on varied layouts.
 - Version rule and guidance changes, repeat regression checks and record the release decision in path.md. Additional languages and AI remain outside this build.
+
+## Demo & Screenshots
+
+> *Demo link and screenshots will be added before submission.*
