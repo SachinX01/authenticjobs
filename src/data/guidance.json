@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "requests": {
+    "Registration or interview fee": "Pause payment. Check the employer’s published recruitment policy.",
+    "Training or equipment deposit": "Do not pay a recruiter for equipment or training before independent confirmation.",
+    "Government examination fee": "Check the official exam notification, amount and payment portal directly. Avoid personal accounts.",
+    "Identity documents": "Share only necessary, redacted documents through a secure official portal.",
+    "Bank details": "Only provide necessary payroll details through a verified HR process.",
+    "OTP, PIN, password or CVV": "Critical — do not share these credentials, even with a verified employer.",
+    "Résumé or certificates": "Remove unnecessary personal details. Confirm the recipient before sending copies.",
+    "Other": "Pause and ask for a written explanation and official policy."
+  }
+}

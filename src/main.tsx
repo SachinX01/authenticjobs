@@ -1,0 +1,549 @@
+﻿import { useState, useEffect, useRef, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ShieldCheck,
+  ScanLine,
+  Building2,
+  WalletCards,
+  LockKeyhole,
+  MessageSquareText,
+  Link2,
+  ArrowRight,
+  ArrowLeft,
+  FileText,
+  ChevronRight,
+  Info,
+  Files,
+  LifeBuoy,
+  BriefcaseBusiness,
+} from "lucide-react";
+import "@fontsource-variable/manrope";
+import "./style.css";
+import { en } from "./i18n/en";
+import { Art } from "./components/Art";
+import { Directory, Quick, Entities } from "./pages/Tools";
+import { Report, Consent } from "./pages/Report";
+import { buildReport, extractDetails } from "./domain/report";
+import {
+  payload,
+  researchConfigured,
+  runResearch,
+  type ResearchFields,
+  type ResearchState,
+} from "./services/research";
+import { scan, extract, limit, validate, host } from "./domain/scan";
+import examples from "./data/examples.json";
+import type { ScanResult, VerificationTask } from "./domain/types";
+import { Tracker } from "./pages/Tracker";
+import { Recovery, Feedback } from "./pages/Recovery";
+import { Lookup } from "./components/Lookup";
+import { FileInput } from "./components/FileInput";
+import type { DocumentText } from "./domain/files";
+const nav = [
+  [en.nav[0], ScanLine],
+  [en.nav[1], Building2],
+  [en.nav[2], WalletCards],
+  [en.nav[3], LockKeyhole],
+  [en.nav[4], BriefcaseBusiness],
+  [en.nav[5], LifeBuoy],
+] as const;
+const paths = [
+  "scanner",
+  "employers",
+  "quick",
+  "privacy",
+  "review",
+  "results",
+  "tracker",
+  "recovery",
+];
+const route = () => {
+  const i = paths.indexOf(location.hash.slice(1));
+  return [1, 2, 3, 6, 7].includes(i) ? i : 0;
+};
+function App() {
+  const [tasks, record] = useState<VerificationTask[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const network = () => setOnline(navigator.onLine);
+    const change = () => setPage(route());
+    window.addEventListener("online", network);
+    window.addEventListener("offline", network);
+    window.addEventListener("hashchange", change);
+    return () => {
+      window.removeEventListener("online", network);
+      window.removeEventListener("offline", network);
+      window.removeEventListener("hashchange", change);
+    };
+  }, []);
+  const [fileMode, setFileMode] = useState(false);
+  const [source, setSource] = useState<Omit<DocumentText, "text">>();
+  const [page, setPage] = useState(route),
+    [url, setUrl] = useState(false),
+    [text, setText] = useState(""),
+    [error, fail] = useState(""),
+    [company, setCompany] = useState(""),
+    [result, save] = useState<ScanResult>(),
+    [previous, setPrevious] = useState(0);
+  const [research, setResearch] = useState<ResearchState>({
+    state: "incomplete",
+    reason: "not configured",
+  });
+  const [consenting, setConsenting] = useState(false),
+    [consented, setConsented] = useState(false),
+    [scanned, setScanned] = useState(""),
+    [researchFields, setFields] = useState<ResearchFields>({
+      employer: "",
+      role: "",
+      city: "",
+      vacancyId: "",
+    });
+  const pending = useRef<AbortController | undefined>(undefined);
+  const report = useMemo(
+    () => result && buildReport(result, scanned, research),
+    [result, scanned, research],
+  );
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    main.current?.focus();
+    window.scrollTo(0, 0);
+  }, [page, consenting]);
+  function go(p: number) {
+    if (p >= 6 || (p > 0 && p < 4))
+      setPrevious([0, 4, 5].includes(page) ? page : 0);
+    history.replaceState(null, "", "#" + paths[p]);
+    setSaving(false);
+    setConsenting(false);
+    setPage(p);
+    fail("");
+  }
+  function stop() {
+    pending.current?.abort();
+    pending.current = undefined;
+  }
+  // Sends only the confirmed public fields. Retrying replaces the research
+  // inside the same report, so no duplicate report is created.
+  function start(f = researchFields) {
+    stop();
+    const checked = payload(f, crypto.randomUUID());
+    if (!checked.ok)
+      return setResearch({ state: "incomplete", reason: "declined" });
+    const controller = new AbortController();
+    pending.current = controller;
+    setResearch({ state: "pending" });
+    runResearch(checked.value, controller.signal).then((outcome) => {
+      if (pending.current !== controller) return;
+      pending.current = undefined;
+      setResearch(outcome);
+    });
+  }
+  function reset(mode = false, file = false) {
+    stop();
+    setConsented(false);
+    record([]);
+    setFileMode(file);
+    setSource(undefined);
+    setUrl(mode);
+    setText("");
+    setCompany("");
+    save(undefined);
+    go(0);
+  }
+  function review() {
+    const mode =
+      url ||
+      !!host(text) ||
+      /^(?:https?:\/\/|javascript:|data:|file:)\S+$/i.test(text.trim());
+    const problem = validate(text, mode);
+    if (problem) return fail(problem);
+    setUrl(mode);
+    setCompany(extract(text).Company[0] ?? "");
+    go(4);
+  }
+  const fields =
+    page === 4 && text.length <= limit
+      ? url
+        ? { Hostname: [host(text)] }
+        : extract(text)
+      : {};
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <button className="brand" aria-label="AuthenticateJobs" onClick={() => go(0)}>
+            <ShieldCheck size={34} strokeWidth={2.4} />
+            Authenticate<span>Jobs</span>
+          </button>
+          <nav>
+            {nav.map(([name, Icon], i) => (
+              <button
+                key={name}
+                aria-current={
+                  ([4, 5].includes(page) ? 0 : page) === (i > 3 ? i + 2 : i)
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => go(i > 3 ? i + 2 : i)}
+              >
+                <Icon size={18} />
+                {name}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main ref={main} tabIndex={-1}>
+        {!online && (
+          <p role="status">
+            Offline. Official sites and uncached file tools may be unavailable.
+            Pasted text checks still work.
+          </p>
+        )}
+        {page === 0 ? (
+          <section className="hero">
+            <div>
+              <div className="eyebrow">
+                <span /> Recruitment safety
+              </div>
+              <h1>
+                {en.title}
+                <span>.</span>
+              </h1>
+              <p>{en.subtitle}</p>
+            </div>
+            <Art />
+          </section>
+        ) : (
+          <button
+            className="back"
+            onClick={() =>
+              go(
+                page === 5
+                  ? 4
+                  : page === 4
+                    ? 0
+                    : previous === 5 && !result
+                      ? 0
+                      : previous,
+              )
+            }
+          >
+            <ArrowLeft size={18} />
+            {en.back}
+          </button>
+        )}
+        <section className="panel">
+          {page === 4 && consenting && (
+            <Consent
+              fields={researchFields}
+              change={setFields}
+              send={() => {
+                setConsented(true);
+                start();
+                go(5);
+              }}
+              skip={() => {
+                stop();
+                setResearch({ state: "incomplete", reason: "declined" });
+                go(5);
+              }}
+              decline={() => {
+                stop();
+                setConsenting(false);
+              }}
+            />
+          )}
+          {(page === 0 || (page === 4 && !consenting)) && (
+            <>
+              {page === 4 ? (
+                <>
+                  <h1>{en.review}</h1>
+                  <p>
+                    Correct or redact details in the original text below.
+                    Detected details update as you type.
+                  </p>
+                </>
+              ) : (
+                <div className="tabs">
+                  {[MessageSquareText, Link2, Files].map((Icon, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={i === (fileMode ? 2 : url ? 1 : 0)}
+                      onClick={() => {
+                        if (i !== (fileMode ? 2 : url ? 1 : 0))
+                          reset(i === 1, i === 2);
+                      }}
+                    >
+                      <Icon size={19} />
+                      {en.inputs[i]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {fileMode && page === 0 ? (
+                <FileInput
+                  onRead={({ text, kind, notes }) => {
+                    setText(text);
+                    setCompany(extract(text).Company[0] ?? "");
+                    setSource({ kind, notes });
+                    setUrl(!!host(text));
+                    go(4);
+                  }}
+                />
+              ) : (
+                <>
+                  {source && (
+                    <aside>
+                      <strong>
+                        {source.kind === "pdf" ? "PDF" : "Screenshot"} Â·
+                        Extracted text
+                      </strong>
+                      {source.notes.map((note) => (
+                        <p key={note}>{note}</p>
+                      ))}
+                    </aside>
+                  )}
+                  <div className="entry">
+                    <textarea
+                      aria-label={url ? "Job URL" : "Recruitment message"}
+                      spellCheck={false}
+                      rows={url ? 2 : 5}
+                      placeholder={
+                        url
+                          ? "https://example.com/jobs/role"
+                          : "Paste a job offer, recruiter message or email hereâ€¦"
+                      }
+                      value={text}
+                      onChange={(e) => {
+                        setText(e.target.value);
+                        fail("");
+                        setCompany(
+                          e.target.value.length <= limit
+                            ? (extract(e.target.value).Company[0] ?? "")
+                            : "",
+                        );
+                      }}
+                    />
+                    <div className="row">
+                      {text ? (
+                        <button
+                          onClick={() => reset(url && !fileMode, fileMode)}
+                        >
+                          Clear
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setText(url ? examples.url : examples.message);
+                            fail("");
+                          }}
+                        >
+                          <FileText size={16} />
+                          Try a synthetic example
+                        </button>
+                      )}
+                      <small>
+                        {text.length.toLocaleString("en-US")} / 30,000
+                      </small>
+                    </div>
+                  </div>
+                  {url && (
+                    <p>
+                      Only the hostname is checked. AuthenticateJobs never visits the
+                      link.
+                    </p>
+                  )}
+                  {page === 4 && (
+                    <>
+                      <label>
+                        Company to compare (optional)
+                        <input
+                          value={company}
+                          onChange={(e) => setCompany(e.target.value)}
+                        />
+                      </label>
+                      <Entities fields={{ ...fields, Company: [] }} />
+                    </>
+                  )}
+                  {error && <p role="alert">{error}</p>}
+                  <div className="actions">
+                    <small>
+                      <LockKeyhole size={16} />
+                      {en.privacy}
+                    </small>
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        if (page === 0) return review();
+                        if (!url && host(text)) return review();
+                        const problem = validate(text, url);
+                        if (problem) return fail(problem);
+                        const next = scan(text, url, company);
+                        if (source) {
+                          next.inputType = source.kind;
+                          next.limitations.push(...source.notes);
+                          next.findings.forEach(
+                            (f) => (f.sourceType = "extracted document"),
+                          );
+                        }
+                        record([]);
+                        stop();
+                        save(next);
+                        setScanned(text);
+                        if (researchConfigured) {
+                          const d = extractDetails(text);
+                          setFields({
+                            employer: company.trim(),
+                            role: d.role,
+                            city: d.city,
+                            vacancyId: d.vacancyId,
+                          });
+                          setConsented(false);
+                          setConsenting(true);
+                          return;
+                        }
+                        setResearch({
+                          state: "incomplete",
+                          reason: "not configured",
+                        });
+                        go(5);
+                      }}
+                    >
+                      {page === 4 ? en.run : en.reviewAction}
+                      <ArrowRight size={19} />
+                    </button>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          {page === 1 && <Directory initial={company} />}
+          {page === 2 && <Quick />}
+          {page === 6 && <Tracker done={() => go(6)} scan={() => reset()} />}
+          {page === 7 && <Recovery />}
+          {page === 3 && (
+            <>
+              <h1>Privacy & limits</h1>
+              <p>
+                {en.privacy} Clear your input or reload to discard it. Remove
+                names, IDs and private details before scanning.
+              </p>
+              <p>
+                English rules check for common patterns and may miss context.{" "}
+                {en.disclaimer} Official links open external websites only when
+                selected.
+              </p>
+              <p>
+                Saved summaries remain in this browser profile until deleted or
+                site data is cleared. They do not sync. On shared devices, use
+                Tracker to delete jobs or clear all. Remove downloaded copies
+                separately. Recovery selections are discarded when you leave
+                that page.
+              </p>
+              <Feedback />
+              <button className="primary" onClick={() => reset()}>
+                Clear temporary scan
+              </button>
+            </>
+          )}
+          {page === 5 && result && report && (
+            <Report
+              report={report}
+              onRecovery={() => go(7)}
+              onRetry={consented ? () => start() : undefined}
+              onCancel={() => {
+                stop();
+                setResearch({ state: "incomplete", reason: "cancelled" });
+              }}
+              onPreview={
+                researchConfigured
+                  ? () => {
+                      go(4);
+                      setConsenting(true);
+                    }
+                  : undefined
+              }
+              actions={
+                <>
+                  <h3>Keep track</h3>
+                  <div className="shortcuts">
+                    <button
+                      className="primary"
+                      onClick={() => setSaving(!saving)}
+                    >
+                      {saving ? "Cancel save" : "Save to tracker"}
+                    </button>
+                  </div>
+                  {saving && (
+                    <Tracker
+                      result={result}
+                      tasks={tasks}
+                      done={() => {
+                        go(6);
+                        setPrevious(0);
+                      }}
+                      scan={() => reset()}
+                    />
+                  )}
+                  <Lookup
+                    result={result}
+                    tasks={tasks}
+                    record={(t) =>
+                      record([...tasks.filter((x) => x.action !== t.action), t])
+                    }
+                  />
+                  <button className="primary" onClick={() => reset()}>
+                    Start a new scan
+                  </button>
+                </>
+              }
+            />
+          )}
+        </section>
+        {(page === 0 || page === 5) && (
+          <>
+            <h2 className="more">More safety tools</h2>
+            <div className="cards">
+              {[Building2, WalletCards, BriefcaseBusiness, LifeBuoy].map(
+                (Icon, i) => (
+                  <button key={i} onClick={() => go([1, 2, 6, 7][i])}>
+                    <i>
+                      <Icon />
+                    </i>
+                    <div>
+                      {
+                        [
+                          "Verify an employer",
+                          "Before you pay or share",
+                          "Job tracker",
+                          "Recovery & reporting",
+                        ][i]
+                      }
+                      <small>
+                        {
+                          [
+                            "Find official recruitment guidance",
+                            "Check a payment or document request",
+                            "Review a jobâ€™s history and warnings",
+                            "Get help after a suspicious request",
+                          ][i]
+                        }
+                      </small>
+                    </div>
+                    <ChevronRight size={19} />
+                  </button>
+                ),
+              )}
+            </div>
+          </>
+        )}
+        <footer>
+          <Info size={16} />
+          {en.disclaimer}
+        </footer>
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

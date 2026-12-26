@@ -1,0 +1,96 @@
+[
+  ["payment", "high", "To join our team pay INR 750 for training."],
+  ["payment", "high", "Send Rs. 350 for onboarding today."],
+  [
+    "payment",
+    "clear",
+    "There is no interview fee for this job. Our team will schedule a call."
+  ],
+  [
+    "payment",
+    "clear",
+    "Your job application is confirmed. Registration fee is zero."
+  ],
+  [
+    "credentials",
+    "high",
+    "To confirm your offer please forward the verification code."
+  ],
+  [
+    "credentials",
+    "high",
+    "Please provide the one-time password for onboarding."
+  ],
+  [
+    "credentials",
+    "clear",
+    "Our recruitment team will never ask you to send your PIN."
+  ],
+  [
+    "credentials",
+    "clear",
+    "Our job application portal reminds you never to share passwords."
+  ],
+  [
+    "employer",
+    "caution",
+    "Company: TCS. For your offer contact jobs@tcs.com.invalid."
+  ],
+  [
+    "employer",
+    "caution",
+    "Your application has been received. Contact the team via jobs@gmail.com."
+  ],
+  [
+    "employer",
+    "clear",
+    "Company: Infosys. Our recruitment team will confirm the interview by email."
+  ],
+  ["employer", "unknown", "Company: Example Ltd"],
+  ["context", "unknown", "Hi, available tomorrow?"],
+  ["context", "unknown", "Please respond."],
+  [
+    "context",
+    "caution",
+    "You have a guaranteed job. Reply with your availability."
+  ],
+  [
+    "context",
+    "clear",
+    "Apply for the analyst role through the official careers page."
+  ],
+  [
+    "timeline",
+    "high",
+    [
+      "We received your job application. Please select an interview time.",
+      "Please transfer ₹2500 as a security deposit.",
+      "Your interview is scheduled for Thursday afternoon at the office."
+    ]
+  ],
+  [
+    "timeline",
+    "clear",
+    [
+      "Your application for the editor position is being reviewed.",
+      "Please confirm your availability for the next interview this Friday."
+    ]
+  ],
+  [
+    "timeline",
+    "high",
+    [
+      "We have received your application for the logistics role.",
+      "For your joining kit, send your PIN.",
+      "We look forward to your interview tomorrow morning."
+    ]
+  ],
+  [
+    "timeline",
+    "caution",
+    [
+      "Please apply for this open position on our careers site.",
+      "No interview required. Direct joining."
+    ]
+  ]
+]

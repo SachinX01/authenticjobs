@@ -1,0 +1,51 @@
+[
+  [
+    "payment",
+    "high",
+    "Reserve the job by paying a refundable equipment deposit."
+  ],
+  [
+    "payment",
+    "clear",
+    "This job interview is free of charge. Bring your portfolio next week."
+  ],
+  [
+    "credentials",
+    "high",
+    "As part of the hiring process please tell us the code sent to your mobile."
+  ],
+  [
+    "credentials",
+    "clear",
+    "Our recruitment team never needs your OTP or passwords."
+  ],
+  [
+    "employer",
+    "caution",
+    "Company: Infosys. An interview invite is coming from roles@infosys.com.other.example."
+  ],
+  ["employer", "unknown", "Lighthouse Services"],
+  ["context", "unknown", "Could you call tomorrow?"],
+  [
+    "context",
+    "clear",
+    "We are hiring a product designer for a role based in Kolkata."
+  ],
+  [
+    "timeline",
+    "high",
+    [
+      "Your job interview is at noon on Friday. Please reply with availability.",
+      "Please pay Rs. 800 for the laptop courier.",
+      "Welcome to onboarding for the software engineering position."
+    ]
+  ],
+  [
+    "timeline",
+    "caution",
+    [
+      "Your application for the designer role looks promising.",
+      "Please send your passport before selection."
+    ]
+  ]
+]
