@@ -1,0 +1,46 @@
+﻿{
+  "version": "1.4",
+  "limit": 30000,
+  "rules": {
+    "fee": [
+      "Recruitment payment",
+      "A fee or deposit appears tied to hiring.",
+      "Pause payment. Confirm the policy through the employer’s careers page."
+    ],
+    "secret": [
+      "Credential request",
+      "A request appears to involve a private security code or password.",
+      "Do not share it. Contact the service independently."
+    ],
+    "documents": [
+      "Sensitive details",
+      "Identity and financial details need extra care even during onboarding.",
+      "Before a formal offer, pause. For onboarding, confirm the purpose with official HR and use a secure portal."
+    ],
+    "pressure": [
+      "Time pressure",
+      "A short deadline may discourage verification.",
+      "Take time to check independently."
+    ],
+    "promise": [
+      "Unrealistic promise",
+      "Guaranteed selection or easy earnings need scrutiny.",
+      "Ask for written duties and selection criteria."
+    ],
+    "process": [
+      "Unclear hiring process",
+      "The message suggests skipping normal hiring steps.",
+      "Confirm the role and interview process."
+    ],
+    "domain": [
+      "Domain warning",
+      "A domain looks unusual or differs from the listed domain.",
+      "Check the exact address through official employer channels."
+    ],
+    "personal": [
+      "Personal email",
+      "A personal mailbox does not establish company affiliation.",
+      "Ask for confirmation through an official channel."
+    ]
+  }
+}

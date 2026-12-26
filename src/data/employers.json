@@ -1,0 +1,391 @@
+﻿{
+  "version": 3,
+  "records": [
+    {
+      "id": "tcs",
+      "name": "Tata Consultancy Services",
+      "aliases": ["TCS"],
+      "officialDomains": ["tcs.com"],
+      "website": "https://www.tcs.com/",
+      "careersUrl": "https://www.tcs.com/careers/india",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.tcs.com/careers/india/recruitment-fraud-alert",
+        "https://www.tcs.com/careers/india"
+      ],
+      "recruitmentPolicy": "TCS does not request hiring fees or deposits.",
+      "notes": "For IT offer validation follow the instructions in the recruitment alert. Recruitment queries: careers@tcs.com."
+    },
+    {
+      "id": "infosys",
+      "name": "Infosys",
+      "aliases": ["Infosys Limited"],
+      "officialDomains": ["infosys.com"],
+      "website": "https://www.infosys.com/",
+      "careersUrl": "https://www.infosys.com/careers/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.infosys.com/careers/apply/recruitment-fraud-alert.html",
+        "https://www.infosys.com/careers/"
+      ],
+      "recruitmentPolicy": "Infosys does not charge candidates or take security deposits.",
+      "notes": "Use the India validation link in the recruitment alert to check an offer."
+    },
+    {
+      "id": "wipro",
+      "name": "Wipro",
+      "aliases": ["Wipro Limited"],
+      "officialDomains": ["wipro.com"],
+      "website": "https://www.wipro.com/",
+      "careersUrl": "https://careers.wipro.com/content/India/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://careers.wipro.com/content/Fraud-Awareness/?locale=en_US",
+        "https://careers.wipro.com/content/India/"
+      ],
+      "recruitmentPolicy": "Wipro does not request payments for employment.",
+      "notes": "Report suspicious recruitment to helpdesk.recruitment@wipro.com. Do not send résumés there."
+    },
+    {
+      "id": "hcltech",
+      "name": "HCLTech",
+      "aliases": ["HCL Technologies"],
+      "officialDomains": ["hcl.com", "hcltech.com"],
+      "website": "https://www.hcltech.com/careers",
+      "careersUrl": "https://www.hcltech.com/careers",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.hcltech.com/careers/genuine-job-offers",
+        "https://www.hcltech.com/careers"
+      ],
+      "recruitmentPolicy": "HCLTech does not charge recruitment fees.",
+      "notes": "Check the sender independently because visible addresses can be spoofed."
+    },
+    {
+      "id": "techmahindra",
+      "name": "Tech Mahindra",
+      "aliases": ["Tech Mahindra Limited"],
+      "officialDomains": [],
+      "website": "https://careers.techmahindra.com/",
+      "careersUrl": "https://careers.techmahindra.com/",
+      "scope": "Tech Mahindra BPS",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://careers.techmahindra.com/images/BPS_Fraud/Recruitment_Fraud.pdf",
+        "https://careers.techmahindra.com/"
+      ],
+      "recruitmentPolicy": "The notice warns against paying for guaranteed employment or training.",
+      "notes": "Report suspect hiring to corporateombudsman@techmahindra.com."
+    },
+    {
+      "id": "capgemini",
+      "name": "Capgemini",
+      "aliases": ["Capgemini India"],
+      "officialDomains": ["capgemini.com"],
+      "website": "https://www.capgemini.com/in-en/careers/join-capgemini/recruitment-process/",
+      "careersUrl": "https://www.capgemini.com/in-en/careers/join-capgemini/recruitment-process/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.capgemini.com/in-en/careers/join-capgemini/recruitment-process/"
+      ],
+      "recruitmentPolicy": "Capgemini does not charge recruitment fees.",
+      "notes": "Interview verification desk — cg_interview_helpdesk.in@capgemini.com."
+    },
+    {
+      "id": "accenture",
+      "name": "Accenture",
+      "aliases": ["Accenture India"],
+      "officialDomains": [],
+      "website": "https://www.accenture.com/in-en/careers",
+      "careersUrl": "https://www.accenture.com/in-en/careers",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.accenture.com/in-en/careers/support/important-notice",
+        "https://www.accenture.com/in-en/careers"
+      ],
+      "recruitmentPolicy": "Accenture does not charge recruitment fees.",
+      "notes": ""
+    },
+    {
+      "id": "cognizant",
+      "name": "Cognizant",
+      "aliases": ["Cognizant Technology Solutions"],
+      "officialDomains": [],
+      "website": "https://careers.cognizant.com/india-en/",
+      "careersUrl": "https://careers.cognizant.com/india-en/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://careers.cognizant.com/india-en/notices/",
+        "https://careers.cognizant.com/india-en/"
+      ],
+      "recruitmentPolicy": "Cognizant does not charge recruitment fees.",
+      "notes": ""
+    },
+    {
+      "id": "ibm",
+      "name": "IBM",
+      "aliases": ["International Business Machines"],
+      "officialDomains": [],
+      "website": "https://www.ibm.com/careers",
+      "careersUrl": "https://www.ibm.com/careers",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.ibm.com/careers/phishing-scams",
+        "https://www.ibm.com/careers"
+      ],
+      "recruitmentPolicy": "IBM does not ask for payments during hiring or onboarding.",
+      "notes": ""
+    },
+    {
+      "id": "deloitte",
+      "name": "Deloitte",
+      "aliases": ["Deloitte India"],
+      "officialDomains": [],
+      "website": "https://www.deloitte.com/in/en/careers.html",
+      "careersUrl": "https://www.deloitte.com/in/en/careers.html",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.deloitte.com/in/en/careers/explore-your-fit/students/advisory-for-career-aspirants.html",
+        "https://www.deloitte.com/in/en/careers.html"
+      ],
+      "recruitmentPolicy": "Deloitte has not authorized anyone to collect money for a promised position.",
+      "notes": ""
+    },
+    {
+      "id": "pwc",
+      "name": "PwC India",
+      "aliases": ["PwC"],
+      "officialDomains": [],
+      "website": "https://www.pwc.in/careers.html",
+      "careersUrl": "https://www.pwc.in/careers.html",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": ["https://www.pwc.in/careers.html"],
+      "recruitmentPolicy": "PwC India does not charge recruitment fees.",
+      "notes": ""
+    },
+    {
+      "id": "kpmg",
+      "name": "KPMG India",
+      "aliases": ["KPMG"],
+      "officialDomains": [],
+      "website": "https://kpmg.com/in/en/careers.html",
+      "careersUrl": "https://kpmg.com/in/en/careers.html",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": ["https://kpmg.com/in/en/careers.html"],
+      "recruitmentPolicy": "KPMG India does not charge recruitment fees.",
+      "notes": ""
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon India",
+      "aliases": ["Amazon"],
+      "officialDomains": ["amazon.com"],
+      "website": "https://www.amazon.jobs/",
+      "careersUrl": "https://www.amazon.jobs/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.amazon.jobs/content/en/how-we-hire/fraud-alert-india",
+        "https://www.amazon.jobs/"
+      ],
+      "recruitmentPolicy": "Amazon India does not charge recruitment fees.",
+      "notes": ""
+    },
+    {
+      "id": "adityabirla",
+      "name": "Aditya Birla Group",
+      "aliases": ["Aditya Birla"],
+      "officialDomains": ["adityabirla.com"],
+      "website": "https://careers.adityabirla.com/",
+      "careersUrl": "https://careers.adityabirla.com/",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://careers.adityabirla.com/disclaimer",
+        "https://careers.adityabirla.com/"
+      ],
+      "recruitmentPolicy": "The group warns against offers conditional on deposits or processing charges.",
+      "notes": ""
+    },
+    {
+      "id": "ril",
+      "name": "Reliance Industries",
+      "aliases": ["RIL"],
+      "officialDomains": ["ril.com", "jiobp.com"],
+      "website": "https://www.ril.com/careers",
+      "careersUrl": "https://www.ril.com/careers",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.ril.com/careers/search-apply/fraud-alert",
+        "https://www.ril.com/careers"
+      ],
+      "recruitmentPolicy": "Reliance Industries does not charge recruitment fees.",
+      "notes": "Report suspicious outreach to recruitment.fraud@ril.com."
+    },
+    {
+      "id": "larsentoubro",
+      "name": "Larsen & Toubro",
+      "aliases": ["L&T"],
+      "officialDomains": [],
+      "website": "https://www.larsentoubro.com/careers/",
+      "careersUrl": "https://www.larsentoubro.com/careers/",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.larsentoubro.com/careers/recruitment-caution",
+        "https://www.larsentoubro.com/careers/"
+      ],
+      "recruitmentPolicy": "Larsen & Toubro does not charge recruitment fees.",
+      "notes": ""
+    },
+    {
+      "id": "mahindra",
+      "name": "Mahindra Group",
+      "aliases": ["Mahindra Group Companies"],
+      "officialDomains": [],
+      "website": "https://www.mahindra.com/career",
+      "careersUrl": "https://www.mahindra.com/career",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": ["https://www.mahindra.com/career"],
+      "recruitmentPolicy": "The group warns about purportedly refundable interview and registration charges.",
+      "notes": ""
+    },
+    {
+      "id": "tatasteel",
+      "name": "Tata Steel",
+      "aliases": ["Tata Steel Limited"],
+      "officialDomains": [],
+      "website": "https://www.tatasteel.com/careers/",
+      "careersUrl": "https://www.tatasteel.com/careers/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.tatasteel.com/careers/work-with-us/notice-fraudulent-job-offers",
+        "https://www.tatasteel.com/careers/"
+      ],
+      "recruitmentPolicy": "Tata Steel does not require deposits for interviews or selection.",
+      "notes": ""
+    },
+    {
+      "id": "drreddys",
+      "name": "Dr. Reddy’s Laboratories",
+      "aliases": ["Dr Reddys", "Dr Reddy’s"],
+      "officialDomains": [],
+      "website": "https://careers.drreddys.com/",
+      "careersUrl": "https://careers.drreddys.com/",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.drreddys.com/caution-notice-recruitment-fraud",
+        "https://careers.drreddys.com/"
+      ],
+      "recruitmentPolicy": "Dr. Reddy’s Laboratories does not charge recruitment fees.",
+      "notes": "Beware of demands for a deposit to cover interview travel."
+    },
+    {
+      "id": "cipla",
+      "name": "Cipla",
+      "aliases": ["Cipla Limited"],
+      "officialDomains": [],
+      "website": "https://careers.cipla.com/",
+      "careersUrl": "https://careers.cipla.com/",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.cipla.com/careers",
+        "https://careers.cipla.com/"
+      ],
+      "recruitmentPolicy": "Cipla does not charge recruitment fees.",
+      "notes": "Contact feedback@cipla.com about suspicious recruitment."
+    },
+    {
+      "id": "marutisuzuki",
+      "name": "Maruti Suzuki",
+      "aliases": ["Maruti Suzuki India"],
+      "officialDomains": [],
+      "website": "https://www.marutisuzuki.com/corporate/careers",
+      "careersUrl": "https://www.marutisuzuki.com/corporate/careers",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.marutisuzuki.com/corporate/careers/fraudulent-recruitment",
+        "https://www.marutisuzuki.com/corporate/careers"
+      ],
+      "recruitmentPolicy": "Maruti Suzuki does not charge recruitment fees.",
+      "notes": "Offer enquiries — recruitment@maruti.co.in."
+    },
+    {
+      "id": "sunpharma",
+      "name": "Sun Pharma",
+      "aliases": ["Sun Pharmaceutical"],
+      "officialDomains": [],
+      "website": "https://sunpharma.com/careers/",
+      "careersUrl": "https://sunpharma.com/careers/",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": ["https://sunpharma.com/careers/"],
+      "recruitmentPolicy": "Applications do not require payments to Sun Pharma.",
+      "notes": ""
+    },
+    {
+      "id": "hindalco",
+      "name": "Hindalco",
+      "aliases": ["Hindalco Industries"],
+      "officialDomains": [],
+      "website": "https://www.hindalco.com/careers",
+      "careersUrl": "https://www.hindalco.com/careers",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.hindalco.com/beware-of-fraudulent-job-offers",
+        "https://www.hindalco.com/careers"
+      ],
+      "recruitmentPolicy": "Hindalco warns against supposed job offers that solicit payment.",
+      "notes": ""
+    },
+    {
+      "id": "ultratechcement",
+      "name": "UltraTech Cement",
+      "aliases": ["UltraTech"],
+      "officialDomains": ["adityabirla.com"],
+      "website": "https://www.ultratechcement.com/corporate/career/life-at-ultratech",
+      "careersUrl": "https://www.ultratechcement.com/corporate/career/life-at-ultratech",
+      "scope": "Company guidance",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://www.ultratechcement.com/corporate/career/life-at-ultratech"
+      ],
+      "recruitmentPolicy": "The company warns against requests for refundable charges or verification expenses.",
+      "notes": ""
+    },
+    {
+      "id": "jio",
+      "name": "Reliance Jio",
+      "aliases": ["Jio"],
+      "officialDomains": ["ril.com", "jiobp.com"],
+      "website": "https://careers.jio.com/",
+      "careersUrl": "https://careers.jio.com/",
+      "scope": "India",
+      "lastReviewedAt": "2026-12-27",
+      "sourceUrls": [
+        "https://careers.jio.com/pdf/Fraud%20Alert%20-%20English.pdf",
+        "https://careers.jio.com/"
+      ],
+      "recruitmentPolicy": "The group warns against payment demands before appointment or interview.",
+      "notes": "See the Reliance Group notice on the Jio careers site. Report concerns to recruitment.fraud@ril.com."
+    }
+  ]
+}

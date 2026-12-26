@@ -1,0 +1,239 @@
+// Shared Deep Scan research contract. Used by the browser and the research
+// server, so keep this file free of JSON imports and non-erasable TypeScript.
+
+export type ResearchStatus =
+  | "matched"
+  | "conflicting"
+  | "no match"
+  | "unavailable"
+  | "expired"
+  | "not checked"
+  | "not applicable";
+
+export const researchChecks = [
+  ["website", "Official website", "employer"],
+  ["careers", "Careers page", "employer"],
+  ["profiles", "Company profiles", "employer"],
+  ["press", "Press coverage", "employer"],
+  ["platform", "Recruitment platform", "employer"],
+  ["alerts", "Public fraud alerts", "employer"],
+  ["offices", "Office locations", "employer"],
+  ["contact", "Published hiring contact", "employer"],
+  ["listings", "Vacancy listings", "vacancy"],
+] as const;
+export type ResearchCheckId = (typeof researchChecks)[number][0];
+export const checkIds = researchChecks.map(([id]) => id) as ResearchCheckId[];
+export const checkLabel = (id: ResearchCheckId) =>
+  researchChecks.find(([k]) => k === id)![1];
+// Employer-level facts may be cached. Vacancy results depend on the role.
+export const employerFacts = researchChecks
+  .filter(([, , scope]) => scope === "employer")
+  .map(([id]) => id) as ResearchCheckId[];
+
+export interface ResearchRequest {
+  requestId: string;
+  employer: string;
+  role?: string;
+  city?: string;
+  vacancyId?: string;
+}
+export interface ResearchSource {
+  title: string;
+  url: string;
+  publisher: string;
+  checkedAt: string;
+}
+export interface ResearchCheck {
+  id: ResearchCheckId;
+  status: ResearchStatus;
+  summary: string;
+  sources: ResearchSource[];
+  values?: string[];
+  checkedAt?: string;
+  expiresAt?: string;
+}
+export type ResearchMode = "simulated" | "live";
+export interface ResearchResponse {
+  requestId: string;
+  provider: string;
+  mode: ResearchMode;
+  complete: boolean;
+  reason?: "timeout" | "unavailable" | "partial";
+  checks: ResearchCheck[];
+  usage: { calls: number; perScanCap: number; monthlyRemaining: number | null };
+}
+
+const statuses: ResearchStatus[] = [
+  "matched",
+  "conflicting",
+  "no match",
+  "unavailable",
+  "expired",
+  "not checked",
+  "not applicable",
+];
+export const fieldLimits = { employer: 80, role: 80, city: 60, vacancyId: 30 };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const shapes: Record<keyof typeof fieldLimits, RegExp> = {
+  employer: /^[\p{L}\p{N}][\p{L}\p{N}&.,'()\- ]*$/u,
+  role: /^[\p{L}\p{N}][\p{L}\p{N}&.,'()/+#\- ]*$/u,
+  city: /^[\p{L}][\p{L}.\- ]*$/u,
+  vacancyId: /^[A-Za-z0-9][A-Za-z0-9\-_/]*$/,
+};
+
+// Values that look like private identifiers are rejected, never forwarded.
+export function looksPrivate(value: string) {
+  return (
+    /@|https?:|www\.|\.(?:com|in|org|net|io|co)\b/i.test(value) ||
+    (value.match(/\d/g)?.length ?? 0) >= 7 ||
+    /\b(?:otp|password|pin|cvv|aadhaa?r|pan)\b/i.test(value)
+  );
+}
+
+export function cleanField(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function validateRequest(body: unknown): Checked<ResearchRequest> {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return { ok: false, error: "Expected a JSON object." };
+  const input = body as Record<string, unknown>;
+  const allowed = ["requestId", ...Object.keys(fieldLimits)];
+  const extra = Object.keys(input).filter((k) => !allowed.includes(k));
+  if (extra.length)
+    return { ok: false, error: "Unexpected field: " + extra[0].slice(0, 20) };
+  if (typeof input.requestId !== "string" || !uuid.test(input.requestId))
+    return { ok: false, error: "Invalid request ID." };
+  const value: ResearchRequest = { requestId: input.requestId, employer: "" };
+  for (const key of Object.keys(fieldLimits) as (keyof typeof fieldLimits)[]) {
+    const raw = input[key];
+    if (raw === undefined || raw === "") {
+      if (key === "employer")
+        return { ok: false, error: "Employer is required." };
+      continue;
+    }
+    if (typeof raw !== "string")
+      return { ok: false, error: key + " must be text." };
+    const v = cleanField(raw);
+    if (key === "employer" && v.length < 2)
+      return { ok: false, error: "Employer is required." };
+    if (v.length > fieldLimits[key] || !shapes[key].test(v))
+      return { ok: false, error: "Invalid " + key + "." };
+    if (looksPrivate(v) && key !== "vacancyId")
+      return { ok: false, error: key + " looks like a private identifier." };
+    if (
+      key === "vacancyId" &&
+      (/^\+?(?:91)?[6-9]\d{9}$/.test(v) || /^\d{12}$/.test(v))
+    )
+      return { ok: false, error: "vacancyId looks like a private identifier." };
+    value[key] = v;
+  }
+  return { ok: true, value };
+}
+
+export function safeLink(url: string, hosts: string[]) {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      hosts.includes(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+const text = (v: unknown, max: number) =>
+  typeof v === "string" ? v.slice(0, max) : undefined;
+
+// Validates untrusted JSON from the research endpoint.
+export function validateResponse(
+  body: unknown,
+  requestId: string,
+): Checked<ResearchResponse> {
+  const r = body as Partial<ResearchResponse> | null;
+  if (!r || typeof r !== "object" || r.requestId !== requestId)
+    return { ok: false, error: "Response does not match the request." };
+  if (r.mode !== "simulated" && r.mode !== "live")
+    return { ok: false, error: "Unknown research mode." };
+  if (!Array.isArray(r.checks))
+    return { ok: false, error: "Missing checks." };
+  const checks: ResearchCheck[] = [];
+  for (const c of r.checks as unknown[]) {
+    const item = c as Partial<ResearchCheck>;
+    if (
+      !item ||
+      !checkIds.includes(item.id as ResearchCheckId) ||
+      !statuses.includes(item.status as ResearchStatus) ||
+      checks.some((x) => x.id === item.id)
+    )
+      return { ok: false, error: "Invalid check." };
+    checks.push({
+      id: item.id as ResearchCheckId,
+      status: item.status as ResearchStatus,
+      summary: text(item.summary, 400) ?? "",
+      sources: (Array.isArray(item.sources) ? item.sources : [])
+        .slice(0, 8)
+        .flatMap((s: Partial<ResearchSource>) =>
+          s && typeof s.url === "string"
+            ? [
+                {
+                  title: text(s.title, 120) ?? "",
+                  url: s.url.slice(0, 300),
+                  publisher: text(s.publisher, 80) ?? "",
+                  checkedAt: text(s.checkedAt, 30) ?? "",
+                },
+              ]
+            : [],
+        ),
+      values: Array.isArray(item.values)
+        ? item.values.slice(0, 10).flatMap((v) => text(v, 80) ?? [])
+        : undefined,
+      checkedAt: text(item.checkedAt, 30),
+      expiresAt: text(item.expiresAt, 30),
+    });
+  }
+  const usage = (r.usage ?? {}) as Partial<ResearchResponse["usage"]>;
+  return {
+    ok: true,
+    value: {
+      requestId,
+      provider: text(r.provider, 60) ?? "unknown",
+      mode: r.mode,
+      complete: r.complete === true,
+      reason:
+        r.reason === "timeout" ||
+        r.reason === "unavailable" ||
+        r.reason === "partial"
+          ? r.reason
+          : undefined,
+      checks,
+      usage: {
+        calls: Number(usage.calls) || 0,
+        perScanCap: Number(usage.perScanCap) || 0,
+        monthlyRemaining:
+          typeof usage.monthlyRemaining === "number"
+            ? usage.monthlyRemaining
+            : null,
+      },
+    },
+  };
+}
+
+// A lookup only counts as a completed check when it actually ran against
+// live sources. Simulated, failed, expired and skipped lookups stay unknown.
+export function checkState(
+  status: ResearchStatus,
+  mode: ResearchMode | undefined,
+): "concern" | "no issue observed" | "unknown" | "not applicable" {
+  if (status === "not applicable") return "not applicable";
+  if (mode !== "live") return "unknown";
+  if (status === "conflicting") return "concern";
+  if (status === "matched" || status === "no match") return "no issue observed";
+  return "unknown";
+}

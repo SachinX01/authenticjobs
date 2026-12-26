@@ -1,0 +1,47 @@
+{
+  "name": "authenticatejobs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests server",
+    "research:server": "node --env-file-if-exists=.env.local server/index.mjs",
+    "dev:research": "vite --mode research",
+    "build:demo": "tsc --noEmit && vite build --mode research --outDir dist-demo",
+    "demo": "npm run build:demo && node --env-file-if-exists=.env.local server/index.mjs --serve dist-demo",
+    "start": "node server/index.mjs --serve dist-demo",
+    "test:deepscan": "node tests/deepscan.mjs",
+    "test": "vitest run",
+    "test:browser": "node tests/browser.mjs",
+    "test:files": "node tests/files.mjs",
+    "test:journeys": "node tests/journeys.mjs",
+    "test:accessibility": "node tests/accessibility.mjs",
+    "test:preview": "node tests/preview.mjs",
+    "evaluate": "node tests/evaluate.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "6.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "lucide-react": "1.96.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "pdfkit": "0.21.0",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

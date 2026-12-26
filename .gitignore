@@ -1,0 +1,10 @@
+node_modules/
+public/ocr/
+dist/
+*.local
+.env*
+playwright-report/
+pilot/private/
+*.zip
+dist-demo/
+.cache/
