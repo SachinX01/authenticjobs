@@ -1,6 +1,6 @@
 # authenticjobs
 
-> An online, India-focused recruitment safety platform to verify job offers, inspect recruiter messages, log evidence, and catch fee or document requests before you reply.
+> An India-focused recruitment safety web app to verify job offers, inspect recruiter messages, log evidence, and catch fee or document requests before you reply.
 
 **Built for:** [HyperLearningTech Winter Hackathon '26](https://hackathon.hyperlearningtech.in/)  
 **Team:** Bit by Byte  
@@ -16,7 +16,7 @@ Most existing tools only scan the **initial job post** and surface technical war
 
 ## Our Solution
 
-**authenticjobs** is an India-focused online recruitment safety companion that helps candidates verify employers, inspect recruiter messages and offer letters, log evidence across hiring stages, and take clear, practical safety steps throughout the entire hiring process.
+**authenticjobs** is an India-focused web app that helps candidates verify employers, inspect recruiter messages and offer letters, log evidence across hiring stages, and take clear, practical safety steps throughout the entire hiring process.
 
 - **Real-time verification:** Live checks against official company details, domains, known scam patterns, and suspicious contact identifiers.
 - **Evidence & community powered:** Save hiring timelines and evidence in one place while benefiting from shared community scam reports and alerts.
