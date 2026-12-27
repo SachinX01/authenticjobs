@@ -48,8 +48,12 @@ try {
     await page.getByText("High concern", { exact: true }).waitFor();
     const share = page.getByRole("link", { name: "Share on WhatsApp" });
     await share.waitFor({ state: "visible" });
+    // Warnings come first, so the share card sits below the overview.
+    // It must still be fully reachable on screen once scrolled to.
+    await share.scrollIntoViewIfNeeded();
     const bounds = await share.boundingBox();
-    assert(bounds.y >= 0 && bounds.y + bounds.height <= 860);
+    const viewport = page.viewportSize();
+    assert(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height);
     await check();
     await page.locator(".verdict summary").click();
     const card = await page.locator(".verdict-preview").textContent();
