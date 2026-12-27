@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
       loadEnv(mode, process.cwd(), "RESEARCH_PROVIDER").RESEARCH_PROVIDER;
     process.env.VITE_RESEARCH_DESTINATIONS ??=
       provider === "tavily"
-        ? "AuthenticateJobs research server|Tavily Search API (search text only: employer, role, city, vacancy ID)"
+        ? "AuthenticateJobs research server|Tavily Search API (search text only: employer, role, city, vacancy ID, recruiter name)"
         : "AuthenticateJobs research service (simulated fixtures, no external providers)";
   }
   return { server: { proxy: api }, preview: { proxy: api } };

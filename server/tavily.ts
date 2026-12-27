@@ -2,7 +2,7 @@
 // employer, role, city and vacancy ID as search text. Never fetches pages
 // itself. Tavily returns titles, URLs and snippets that are mapped to the
 // nine Deep Scan checks. RDAP is queried only for a confirmed employer domain.
-import type { ResearchCheck, ResearchRequest, ResearchSource } from "../src/domain/research.ts";
+import type { PosterProfile, RelatedPost, ResearchCheck, ResearchRequest, ResearchSource } from "../src/domain/research.ts";
 import { classifyListings, citiesIn, type Board, type ListingHit } from "../src/domain/listings.ts";
 import { QuotaError, type Provider, type ProviderResult } from "./providers.ts";
 
@@ -104,6 +104,108 @@ async function search(
   });
 }
 
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const named = (text: string, name: string) =>
+  new RegExp("(?<![\\p{L}\\p{N}])" + escape(name) + "(?![\\p{L}\\p{N}])", "iu").test(text);
+
+const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+// A LinkedIn post ID carries its creation time, which search results often omit.
+export function postDate(url: string, published?: string) {
+  const given = Date.parse(published ?? "");
+  if (Number.isFinite(given)) return given;
+  const id = url.match(/(?:activity|share|ugcPost)-(\d{19})/i)?.[1];
+  return id ? Number(BigInt(id) >> 22n) : NaN;
+}
+const maxAge = 183 * 86400000;
+
+// Reads the employer and job title from a public profile page. Location,
+// education and other details are ignored.
+export function readProfile(raw: string, company: string[]): Omit<PosterProfile, "url"> {
+  const name = raw.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? "";
+  const field = (label: string) =>
+    raw.match(new RegExp("^\\*\\*" + label + ":\\*\\*\\s*(.+)$", "m"))?.[1]?.trim() ?? "";
+  const headline = field("Headline");
+  const roles = [...raw.matchAll(/^[-*]\s+\*\*(.+?)\*\*\s+at\s+(.+?)\s*\([^()\n]*\bto present\)/gim)]
+    .map((m) => ({ title: m[1]!.trim(), employer: m[2]!.trim() }));
+  const names = (s: string) => company.some((c) => compact(c).length >= 3 && compact(s).includes(compact(c)));
+  const match = roles.find((r) => names(r.employer));
+  if (match) return { name, ...match, status: "listed" };
+  const at = headline.split(/[|\u2022]/).find((part) => /(?:@|\bat\b)/i.test(part) && names(part));
+  if (at) return { name, title: headline, employer: company[0]!, status: "listed" };
+  const other = roles[0];
+  return other
+    ? { name, ...other, status: "different" }
+    : { name, title: field("Current role") || headline, employer: "", status: "unreadable" };
+}
+
+async function poster(
+  key: string,
+  slug: string,
+  company: string[],
+  signal: AbortSignal,
+  fetcher: Fetcher,
+): Promise<PosterProfile> {
+  const url = "https://in.linkedin.com/in/" + encodeURIComponent(slug);
+  const unread: PosterProfile = { name: "", title: "", employer: "", url, status: "unreadable" };
+  try {
+    const res = await fetcher("https://api.tavily.com/extract", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + key },
+      body: JSON.stringify({ urls: [url] }),
+      signal,
+    });
+    if (!res.ok) return unread;
+    const data = (await res.json()) as { results?: { raw_content?: string }[] };
+    const raw = data.results?.[0]?.raw_content;
+    return raw ? { ...readProfile(raw, company), url } : unread;
+  } catch {
+    return unread;
+  }
+}
+
+// Up to three hiring posts or job pages that name the company in full. A
+// recruiter's post must name both the recruiter and the company. Profiles are
+// never listed.
+export function relatedPosts(
+  hits: Hit[],
+  companies: string[],
+  by: RelatedPost["by"],
+  recruiter: string,
+  checkedAt: string,
+): RelatedPost[] {
+  const seen = new Set<string>();
+  return hits
+    .filter((h) => {
+      const text = h.title + " " + h.content;
+      const path = new URL(h.url).pathname;
+      return (
+        within(h.host, ["linkedin.com"]) &&
+        (by === "recruiter" ? /^\/posts\//i : /^\/(?:posts|jobs\/view)\//i).test(path) &&
+        /\b(?:hiring|opening|vacancy|vacancies|recruiting|job)\b/i.test(text) &&
+        // A company post must name the company in its title, not in passing.
+        companies.some((c) => (by === "company" ? compact(h.title).includes(compact(c)) : named(text, c))) &&
+        (by === "company" || named(text, recruiter)) &&
+        // Only posts from the last six months. Undated ones are left out.
+        Date.parse(checkedAt) - postDate(h.url, h.publishedAt) <= maxAge
+      );
+    })
+    .sort((a, b) => postDate(b.url, b.publishedAt) - postDate(a.url, a.publishedAt))
+    .filter((h) => !seen.has(h.title) && !!seen.add(h.title))
+    .slice(0, 3)
+    .map((h) => ({
+      by,
+      title: h.title || h.host,
+      url: h.url,
+      publisher: "LinkedIn",
+      checkedAt,
+      publishedAt: new Date(postDate(h.url, h.publishedAt)).toISOString(),
+    }));
+}
+
+// A first name alone matches too many people to search for.
+const searchable = (recruiter?: string) => (recruiter && /\S\s+\S/.test(recruiter) ? recruiter : "");
+
 // Registration date of a confirmed employer domain. Context only.
 export async function registered(domain: string, signal: AbortSignal, fetcher: Fetcher) {
   try {
@@ -131,7 +233,8 @@ export function tavilyProvider(
     mode: "live",
     // Free credits today, but the account can bill. Cost controls apply.
     paid: true,
-    callsPerScan: 3,
+    callsPerScan: 4,
+    callsFor: (q) => 4 + (searchable(q.recruiter) ? 1 : 0) + (q.posterProfile ? 1 : 0),
     hosts: allKnown,
     async research(q: ResearchRequest, signal: AbortSignal): Promise<ProviderResult> {
       const at = new Date().toISOString();
@@ -149,8 +252,19 @@ export function tavilyProvider(
         return fullNames.some((n) => n.length >= 3 && new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(text)) ||
           (toks[0]?.length >= 6 && text.includes(toks[0]));
       };
-      const quoted = '"' + q.employer + '"';
       const scope = (what: string) => "Tavily web search · " + what + " · top 8 results · " + day + ". Search results can miss pages and include unrelated sites.";
+      const quoted = '"' + q.employer + '"';
+      const recruiter = searchable(q.recruiter);
+      const postSearch = (query: string) =>
+        search(apiKey, { query, include_domains: ["linkedin.com"], include_published_date: true, max_results: 10 }, signal, fetcher)
+          .catch(() => undefined);
+      const postRuns = Promise.all([
+        postSearch(quoted + " is hiring job opening post"),
+        recruiter ? postSearch('"' + recruiter + '" ' + quoted + " hiring post") : Promise.resolve([] as Hit[]),
+      ]);
+      const posterRun = q.posterProfile
+        ? poster(apiKey, q.posterProfile, names, signal, fetcher)
+        : Promise.resolve(undefined);
       const [presenceRun, alertsRun] = await Promise.allSettled([
         search(apiKey, { query: quoted + " official website careers India", country: "india" }, signal, fetcher),
         search(apiKey, { query: quoted + " recruitment fraud alert fake job offer", country: "india" }, signal, fetcher),
@@ -317,8 +431,18 @@ export function tavilyProvider(
               ", applicant tracking systems and the employer site · " + day + ". Pages behind a login are not searched.",
           }));
       }
+      const [companyHits, recruiterHits] = await postRuns;
+      if (signal.aborted) throw signal.reason;
+      const posts = companyHits && recruiterHits
+        ? [
+            ...relatedPosts(recruiterHits, names, "recruiter", recruiter, at),
+            ...relatedPosts(companyHits, names, "company", recruiter, at),
+          ].filter((p, i, all) => all.findIndex((x) => x.url === p.url) === i)
+        : undefined;
       // Ambiguous candidates stay linkable so the user can compare them.
-      return { checks, hosts: [...officialHosts, ...(ambiguous ? candidates : [])] };
+      const author = await posterRun;
+      if (signal.aborted) throw signal.reason;
+      return { checks, posts, poster: author, hosts: [...officialHosts, ...(ambiguous ? candidates : [])] };
     },
   };
 }

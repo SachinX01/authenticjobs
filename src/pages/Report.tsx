@@ -377,6 +377,67 @@ const verdictText = {
   unknown: "Not compared",
 } as const;
 // Contact comparison (Phase 14). Values are masked.
+const posterStatus = {
+  listed: "Profile lists this company",
+  different: "Profile lists a different company",
+  unreadable: "Could not read profile",
+};
+function PostedBy({ r }: { r: DeepScanReport }) {
+  const p = r.research.poster;
+  if (!p) return null;
+  return (
+    <section className="summary" aria-label="Posted by">
+      <h2>Posted by</h2>
+      {p.name && <p><strong>{p.name}</strong></p>}
+      {p.title && <p>{p.title}{p.employer && " at " + p.employer}</p>}
+      <p><strong>{posterStatus[p.status]}</strong></p>
+      <Sources sources={[{ title: "Open profile", url: p.url, publisher: "LinkedIn", checkedAt: "" }]} />
+      <small>
+        Job titles on LinkedIn are self-reported and may be out of date. This does
+        not prove the person or the job is genuine.
+      </small>
+    </section>
+  );
+}
+
+function RelatedPosts({ r }: { r: DeepScanReport }) {
+  if (r.research.mode !== "live") return null;
+  const posts = r.research.posts;
+  const groups = [
+    ["company", "Hiring posts naming this company, last 6 months"],
+    ["recruiter", "Posts naming this recruiter and company"],
+  ] as const;
+  return (
+    <section>
+      <h3>Related public posts</h3>
+      <small>
+        These posts do not verify this job or the people who wrote them. Scammers
+        can post too.
+      </small>
+      {!posts ? (
+        <p>Posts were not searched in this lookup.</p>
+      ) : !posts.length ? (
+        <p>None from the last 6 months found in search results.</p>
+      ) : (
+        groups.map(([by, title]) => {
+          const list = posts.filter((p) => p.by === by);
+          return list.length ? (
+            <article key={by} className="item">
+              <h4>{title}</h4>
+              <Sources
+                sources={list.map((p) => ({
+                  ...p,
+                  title: p.title + (p.publishedAt ? " (" + new Date(p.publishedAt).toLocaleDateString("en-IN") + ")" : " (date not shown)"),
+                }))}
+              />
+            </article>
+          ) : null;
+        })
+      )}
+    </section>
+  );
+}
+
 function Contacts({ r }: { r: DeepScanReport }) {
   const c = r.contacts;
   return (
@@ -626,6 +687,7 @@ export function Report({
         </section>
       )}
 
+      <PostedBy r={r} />
       <Card
         title="Research summary"
         subtitle="Five questions, supporting evidence, conflicts and unknowns"
@@ -686,6 +748,7 @@ export function Report({
           ))}
         </div>
         <Listings r={r} item={listing} />
+        <RelatedPosts r={r} />
       </Card>
 
       <Card
@@ -861,7 +924,7 @@ export function Consent({
       {label}
       <small>{hint}</small>
       <input
-        value={fields[key]}
+        value={fields[key] ?? ""}
         maxLength={key === "vacancyId" ? 30 : 80}
         onChange={(e) => change({ ...fields, [key]: e.target.value })}
       />
@@ -904,7 +967,10 @@ export function Consent({
       )}
       {input("role", "Role", "Optional · helps match the vacancy")}
       {input("city", "City", "Optional")}
-      {input("vacancyId", "Vacancy ID", "Optional · from the listing")}
+      {input("vacancyId", "Vacancy ID", "Optional, from the listing")}
+      {input("recruiter", "Recruiter name", "Optional. Full name, used to find their hiring posts. Clear it to not send it.")}
+      {fields.posterProfile !== undefined &&
+        input("posterProfile", "Poster's LinkedIn profile name", "Optional. Used to read their job title and employer. Clear it to not send it.")}
       {!checked.ok && fields.employer.trim() && (
         <p role="alert">{checked.error} Remove private details.</p>
       )}

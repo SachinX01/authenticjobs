@@ -32,10 +32,59 @@ function looksLikeLinkedInPost(url: string, raw: string) {
   return /linkedin[’']s\s+\[user agreement\]|\/legal\/user-agreement\?trk=linkedin|agree\s*&\s*join linkedin/i.test(raw);
 }
 
+// The person who posted: the name shown on the page, plus the profile address
+// from the post link. The two must agree, so a tagged or commenting person is
+// never taken for the author.
+export function findPoster(raw: string, url: string) {
+  const name = raw.match(/View profile for ([^\]\n]{2,60})\]/)?.[1]?.trim();
+  if (!name) return undefined;
+  const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const links = [url, ...(raw.match(/https?:\/\/[^\s)\]]+/g) ?? [])];
+  for (const link of links) {
+    let decoded = link;
+    try {
+      decoded = decodeURIComponent(link);
+    } catch {
+      // keep the raw link
+    }
+    const slug = decoded.match(/linkedin\.com\/posts\/([^_/?&#]+)_/i)?.[1];
+    const words = name.split(/\s+/).map(compact).filter(Boolean);
+    if (slug && words.length && words.every((w) => compact(slug).includes(w)))
+      return { name, profile: slug };
+  }
+  return undefined;
+}
+
+// The same page can arrive with its line breaks or as one long line. Links and
+// images are reduced to their words first, then long lines are split again at
+// common job post labels, bullets and markers.
+function tidy(raw: string) {
+  let text = raw
+    .replace(/\r\n/g, "\n")
+    // Drop images, and keep only the words of LinkedIn and email links.
+    // Other links, such as application forms, stay visible for checking.
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\((?:mailto:|\/legal\/|https?:\/\/(?:[\w-]+\.)?linkedin\.com\/)[^)]*\)/g, "$1");
+  // Full pages start with site menus. The post begins at its title.
+  const title = text.search(/^# /m);
+  if (title > 0 && /skip to main content/i.test(text.slice(0, title))) text = text.slice(title);
+  return text
+    .split("\n")
+    .map((line) =>
+      line.length < 300
+        ? line
+        : line
+            .replace(/[ \t]+(?=(?:(?:Job |Work )?Location|Job Title|Role|Position|Designation|Company|Experience|Key Responsibilities|Responsibilities|Requirements|Salary|CTC)\s?(?::|[-\u2013]\s))/g, "\n")
+            .replace(/[ \t]+(?=-[A-Z][a-z])/g, "\n")
+            .replace(/[ \t]+(?=\p{Extended_Pictographic})/gu, "\n"),
+    )
+    .join("\n");
+}
+
 // Trims nav chrome, legal/login disclaimers, unrelated posts, and ALL comments.
 export function cleanExtractedPost(raw: string, url: string): { text: string; filtered: boolean } {
   const isLinkedInPost = looksLikeLinkedInPost(url, raw);
-  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+  const lines = tidy(raw).split("\n");
   const kept: string[] = [];
   let filtered = false;
   let bodyChars = 0;
@@ -51,7 +100,12 @@ export function cleanExtractedPost(raw: string, url: string): { text: string; fi
       filtered = true;
       break;
     }
-    if (chromeLine.test(t)) {
+    // The reaction bar and comment controls mark the end of the post.
+    if (bodyChars >= 80 && /^(?:\*\s*)?(?:like\s*comment|report this comment)/i.test(t)) {
+      filtered = true;
+      break;
+    }
+    if (chromeLine.test(t) || /^(?:\*\s*)?report this post$/i.test(t)) {
       filtered = true;
       continue;
     }
@@ -67,10 +121,6 @@ export function cleanExtractedPost(raw: string, url: string): { text: string; fi
 
   const text = kept
     .join("\n")
-    // Drop avatars, and keep only the words of LinkedIn and email links.
-    // Other links, such as application forms, stay visible for checking.
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\((?:mailto:|https?:\/\/(?:[\w-]+\.)?linkedin\.com\/)[^)]*\)/g, "$1")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return { text: text || raw.trim(), filtered };
@@ -202,6 +252,7 @@ export function createExtractHandler(
         text,
         truncated: cleaned.text.length > maxChars,
         filtered: cleaned.filtered,
+        poster: findPoster(raw, checked.url),
         source: "tavily",
       });
     } catch {

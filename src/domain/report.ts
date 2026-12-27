@@ -9,6 +9,8 @@ import {
   cleanField,
   looksPrivate,
   type ListingGroup,
+  type RelatedPost,
+  type PosterProfile,
   type ResearchCheck,
   type ResearchCheckId,
   type ResearchMode,
@@ -109,6 +111,8 @@ export interface DeepScanReport {
     mode?: ResearchMode;
     items: ResearchItem[];
     missing: string[];
+    posts?: RelatedPost[];
+    poster?: PosterProfile;
   };
   incomplete: boolean;
   urgent: Observation[];
@@ -387,7 +391,10 @@ export function buildReport(
     .filter((o) => o.kind === "concern" && counts(o))
     .sort((a, b) => order.indexOf(a.severity!) - order.indexOf(b.severity!));
   const conflicts = observations.filter((o) => o.kind === "conflict" && o.origin === "live");
-  const sufficient = scan.inputType !== "url" && !scan.limitations.some((l) => l.startsWith("Limited recruitment context"));
+  // A link checked by hostname only is never enough. Text fetched from a link is.
+  const sufficient = !scan.limitations.some(
+    (l) => l.startsWith("Content not inspected") || l.startsWith("Limited recruitment context"),
+  );
   const concern = decide({
     severities: concerns.map((o) => o.severity!),
     ruleIds: [...scan.findings.map((f) => f.ruleId), ...concerns.flatMap((o) => (o.ruleId ? [o.ruleId] : []))],
@@ -620,7 +627,7 @@ export function buildReport(
     nextAction,
     coverage,
     evidence,
-    research: { state: research.state, reason, mode, items, missing },
+    research: { state: research.state, reason, mode, items, missing, posts: mode === "live" ? response?.posts : undefined, poster: mode === "live" ? response?.poster : undefined },
     incomplete,
     urgent,
     questions,
