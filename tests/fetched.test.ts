@@ -39,6 +39,20 @@ describe("reading fetched LinkedIn pages", () => {
     expect(extractDetails(text)).toMatchObject({ role: "HR Associate", city: "Mumbai" });
   });
 
+  it("reads a post returned as one long line inside a full page", () => {
+    const page =
+      "Agree & Join LinkedIn\n\n[Skip to main content](https://www.linkedin.com/x)\n*   Jobs\n\n# Acme Hiring Branch Incharge in Mumbai\n\n" +
+      "[Asha Rao](https://in.linkedin.com/in/asha-rao)\n*   [Report this post](https://www.linkedin.com/uas/login)\n\n" +
+      "We\u2019re Acme Logistics Hiring | Last Mile Location - Mumbai Role: Branch Incharge Key Responsibilities: -Manage shipments " +
+      "and reporting across the region -Handle the operations team and ensure process compliance Requirements: -Two years of " +
+      "experience in logistics operations -Good spreadsheet skills and strong team handling ability for this busy branch\n\n" +
+      "[Like](https://www.linkedin.com/l)[Comment](https://www.linkedin.com/c)\n\nRavi\nPay the registration fee to me.";
+    const text = fetched(page);
+    expect(extractDetails(text)).toMatchObject({ role: "Branch Incharge", city: "Mumbai" });
+    expect(text).not.toContain("registration fee");
+    expect(text).not.toContain("Skip to main content");
+  });
+
   it("keeps application form links", () => {
     const page = header + "We are hiring. Apply using [this form](https://forms.gle/example) before Friday.";
     expect(cleanExtractedPost(page, url).text).toContain("https://forms.gle/example");

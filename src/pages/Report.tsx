@@ -12,6 +12,14 @@ import {
   LifeBuoy,
   RotateCw,
   FlaskConical,
+  Ban,
+  CircleCheck,
+  CircleHelp,
+  OctagonAlert,
+  Search,
+  ShieldCheck,
+  TriangleAlert,
+  UserRound,
 } from "lucide-react";
 import { Official, portal } from "../components/Official";
 import { VerdictCard } from "../components/VerdictCard";
@@ -382,6 +390,71 @@ const verdictText = {
   unknown: "Not compared",
 } as const;
 // Contact comparison (Phase 14). Values are masked.
+const posterStatus = {
+  listed: "Profile lists this company",
+  different: "Profile lists a different company",
+  unreadable: "Could not read profile",
+};
+function PostedBy({ r }: { r: DeepScanReport }) {
+  const p = r.research.poster;
+  if (!p) return null;
+  return (
+    <section className="poster" aria-label="Posted by">
+      <span className="avatar" aria-hidden="true">
+        {p.name ? p.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : <UserRound size={22} />}
+      </span>
+      <div>
+        <small>Posted by</small>
+        <h2>{p.name || "Name not available"}</h2>
+        {p.title && <p>{p.title}{p.employer && " at " + p.employer}</p>}
+        <p><ToneTag tone={p.status === "listed" ? "good" : p.status === "different" ? "warn" : "unknown"}>{posterStatus[p.status]}</ToneTag></p>
+        {linkable(p.url) && (
+          <a href={p.url} target="_blank" rel="noopener noreferrer">View LinkedIn profile</a>
+        )}
+        <small>Job titles are self-reported and may be out of date.</small>
+      </div>
+    </section>
+  );
+}
+
+function RelatedPosts({ r }: { r: DeepScanReport }) {
+  if (r.research.mode !== "live") return null;
+  const posts = r.research.posts;
+  const groups = [
+    ["company", "Hiring posts naming this company, last 6 months"],
+    ["recruiter", "Posts naming this recruiter and company"],
+  ] as const;
+  return (
+    <section>
+      <h3>Related public posts</h3>
+      <small>
+        These posts do not verify this job or the people who wrote them. Scammers
+        can post too.
+      </small>
+      {!posts ? (
+        <p>Posts were not searched in this lookup.</p>
+      ) : !posts.length ? (
+        <p>None from the last 6 months found in search results.</p>
+      ) : (
+        groups.map(([by, title]) => {
+          const list = posts.filter((p) => p.by === by);
+          return list.length ? (
+            <article key={by} className="item">
+              <h4>{title}</h4>
+              <Sources
+                sources={list.map((p) => ({
+                  ...p,
+                  title: p.title + (p.publishedAt ? " (" + new Date(p.publishedAt).toLocaleDateString("en-IN") + ")" : " (date not shown)"),
+                }))}
+              />
+            </article>
+          ) : null;
+        })
+      )}
+    </section>
+  );
+}
+
 function Contacts({ r }: { r: DeepScanReport }) {
   const c = r.contacts;
   return (
@@ -496,6 +569,82 @@ function NextSteps({
   );
 }
 
+// The answer in everyday words. The concern level itself comes from decide().
+const verdicts = {
+  "High concern": { tone: "bad", Icon: OctagonAlert, title: "Stop. Do not pay or share anything", help: "This has serious warning signs. Verify with the company yourself before you reply." },
+  Caution: { tone: "warn", Icon: TriangleAlert, title: "Be careful", help: "Something needs checking before you go ahead." },
+  "No major warning signs detected": { tone: "good", Icon: ShieldCheck, title: "No red flags found", help: "Confirm the job on the company’s official website before you share any documents." },
+  "Insufficient information": { tone: "unknown", Icon: CircleHelp, title: "Not enough to tell", help: "Paste the full message or job post to get a proper check." },
+} as const;
+
+// Sorts what was learned into two short lists a first-time job seeker can read.
+function plainPoints(r: DeepScanReport) {
+  const good: string[] = [];
+  const check: string[] = [];
+  // Simulated results are never presented as findings.
+  const live = (id: string) => {
+    const i = r.research.items.find((x) => x.id === id)!;
+    return i.origin === "simulated" ? undefined : i.status;
+  };
+  const company = r.employer?.name ?? "The company";
+  if (r.employer || live("website") === "matched")
+    good.push(company + (r.employer ? " is in our verified employer list" : " has a website online"));
+  else check.push("We could not confirm the company’s website");
+  if (r.employer || live("careers") === "matched") good.push("It has an official careers page");
+  const mail = r.contacts.emails.map((e) => e.verdict);
+  if (mail.length && mail.every((v) => v === "official")) good.push("The email address matches the company");
+  else if (mail.some((v) => v !== "official" && v !== "unknown")) check.push("The email address does not match the company");
+  else if (mail.length) check.push("We could not confirm the email address");
+  if (live("listings") === "matched") good.push("A similar job is listed online");
+  else if (live("listings") === "no match") check.push("We could not find this job listed elsewhere");
+  else check.push("We have not checked whether this job is listed elsewhere");
+  if (r.research.poster?.status === "listed") good.push("The poster’s profile says they work at this company");
+  else if (r.research.poster?.status === "different") check.push("The poster’s profile shows a different company. Ask if they are an agency");
+  if (live("alerts") === "matched") check.push("Some websites mention scams using this company’s name");
+  return { good, check };
+}
+
+function Overview({ r }: { r: DeepScanReport }) {
+  const { good, check } = plainPoints(r);
+  const found = r.observations.filter((o) => o.kind === "concern" || o.kind === "conflict");
+  return (
+    <>
+      {!!found.length && (
+        <section className="panel-list is-bad" aria-labelledby="warnings">
+          <h2 id="warnings"><TriangleAlert size={20} aria-hidden="true" /> Warning signs</h2>
+          <ul>
+            {found.slice(0, 4).map((o) => (
+              <li key={o.id}>
+                <strong>{o.claim}</strong>
+                {o.excerpt && <q>{o.excerpt}</q>}
+              </li>
+            ))}
+          </ul>
+          {found.length > 4 && <small>{found.length - 4} more in full details.</small>}
+        </section>
+      )}
+      <div className="columns">
+        <section className="panel-list is-good" aria-labelledby="looksok">
+          <h2 id="looksok"><CircleCheck size={20} aria-hidden="true" /> Looks OK</h2>
+          {good.length ? <ul>{good.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Nothing confirmed yet.</p>}
+        </section>
+        <section className="panel-list is-warn" aria-labelledby="checkyourself">
+          <h2 id="checkyourself"><Search size={20} aria-hidden="true" /> Check yourself</h2>
+          {check.length ? <ul>{check.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Still confirm the job with the company.</p>}
+        </section>
+      </div>
+      <section className="never" aria-labelledby="never">
+        <h2 id="never"><Ban size={20} aria-hidden="true" /> Never do this</h2>
+        <ul>
+          <li>Pay a fee to get a job</li>
+          <li>Share an OTP, PIN or password</li>
+          <li>Send Aadhaar, PAN or bank details before a written offer</li>
+        </ul>
+      </section>
+    </>
+  );
+}
+
 export function Report({
   report: r,
   scanned,
@@ -505,6 +654,7 @@ export function Report({
   onRecovery,
   onQuick,
   actions,
+  lookup,
 }: {
   report: DeepScanReport;
   onRetry?: () => void;
@@ -514,8 +664,10 @@ export function Report({
   onRecovery: (incidents?: number[]) => void;
   onQuick?: () => void;
   actions: ReactNode;
+  lookup?: ReactNode;
 }) {
   const research = r.research;
+  const verdict = verdicts[r.concern];
   const supporting = r.observations.filter((o) => o.kind === "support");
   const conflicts = r.observations.filter((o) => o.kind === "conflict");
   const unknowns = r.observations.filter((o) => o.kind === "unknown");
@@ -527,21 +679,19 @@ export function Report({
   }))];
   return (
     <div className="report">
-      <section className="decision" aria-labelledby="concern">
-        <small>
-          DEEP SCAN · RULES {r.scan.rulesVersion} · POLICY {r.policyVersion}
-        </small>
-        <div role="status">
-          <h1 id="concern">{r.concern}</h1>
+      <section className={"decision v-" + verdict.tone} aria-labelledby="concern">
+        <div className="banner" role="status">
+          <verdict.Icon size={40} aria-hidden="true" />
+          <div>
+            <p className="level">{r.concern}</p>
+            <h1 id="concern">{verdict.title}</h1>
+            <p>{verdict.help}</p>
+          </div>
         </div>
         <VerdictCard key={r.id} report={r} scanned={scanned} />
         {r.scan.extractedSummary.Hostname && (
           <strong>Hostname · {r.scan.extractedSummary.Hostname}</strong>
         )}
-        <p>
-          <strong>Strongest reason · </strong>
-          {r.strongest}
-        </p>
         {r.scan.context && r.scan.context.kind !== "general" && (
           <p>
             <strong>Read as · </strong>
@@ -549,6 +699,86 @@ export function Report({
             <small>{r.scan.context.normal}</small>
           </p>
         )}
+        {r.employer && (
+          <p className="cta">
+            <Official href={r.employer.careersUrl}>Open the official careers page</Official>
+          </p>
+        )}
+        {research.state === "pending" ? (
+          <div className="research pending" role="status">
+            <p>
+              <Loader2 size={17} aria-hidden="true" /> Public research in
+              progress. Local results are shown below.
+            </p>
+            {onCancel && <button onClick={onCancel}>Cancel research</button>}
+          </div>
+        ) : (
+          r.incomplete && (
+            <div className="research incomplete" role="status">
+              <strong>Deep Scan incomplete</strong>
+              <p>
+                {research.reason ? reasonText[research.reason] : ""} Missing
+                checks are not counted as verification.
+              </p>
+              {research.reason && retryable(research.reason) && onRetry && (
+                <button onClick={onRetry}>
+                  <RotateCw size={16} aria-hidden="true" />
+                  Retry research
+                </button>
+              )}
+              {research.reason === "declined" && onPreview && (
+                <button onClick={onPreview}>Preview research fields</button>
+              )}
+            </div>
+          )
+        )}
+        {research.mode === "simulated" && (
+          <p className="simnote">
+            <Simulated /> Research results come from fictional fixtures. They
+            are not live findings and are not counted as completed checks.
+          </p>
+        )}
+        {r.scan.limitations
+          .filter((line) => line.startsWith("Content not inspected"))
+          .map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+      </section>
+
+      <Overview r={r} />
+      <PostedBy r={r} />
+
+      <section className="act" aria-label="Your options">
+        <div className="shortcuts">{actions}</div>
+        <button className="help" onClick={() => onRecovery()}>
+          <LifeBuoy size={18} aria-hidden="true" />
+          Already applied? Get recovery help
+        </button>
+        <p>Lost money in India? Contact your bank immediately, <a href="tel:1930">call 1930</a> and report at <Official href={portal}>cybercrime.gov.in</Official>.</p>
+        <small>{en.disclaimer}</small>
+      </section>
+
+      <details className="fulldetails">
+        <summary>More posts and full details</summary>
+        <RelatedPosts r={r} />
+        {!!r.urgent.length && (
+          <section className="urgent" aria-labelledby="urgent">
+            <h2 id="urgent">Urgent warnings</h2>
+            <List items={r.urgent} empty="" />
+          </section>
+        )}
+        <section className="scoring">
+          <p className="next">
+            <strong>Next action · </strong>
+            {r.nextAction}
+          </p>
+          <p>
+            <strong>Strongest reason · </strong>
+            {r.strongest}
+          </p>
+          {!!platforms.length && <p><strong>{platforms.join(", ")} link detected. </strong>
+            Check the job ID and recruiter in the platform’s own app. A matching domain alone cannot verify the vacancy.
+          </p>}
         <div className="coverage">
           <progress
             max={r.coverage.applicable}
@@ -588,67 +818,13 @@ export function Report({
             ))}
           </dl>
         </details>
-        <p className="next">
-          <strong>Next action · </strong>
-          {r.nextAction}
-        </p>
-        {!!platforms.length && <p><strong>{platforms.join(", ")} link detected. </strong>
-          Check the job ID and recruiter in the platform’s own app. A matching domain alone cannot verify the vacancy.
-        </p>}
-        <button className="help" onClick={() => onRecovery()}>
-          <LifeBuoy size={18} aria-hidden="true" />
-          Already applied? Get recovery help
-        </button>
-        <p>Lost money in India? Contact your bank immediately, <a href="tel:1930">call 1930</a> and report at <Official href={portal}>cybercrime.gov.in</Official>.</p>
-        {research.state === "pending" ? (
-          <div className="research pending" role="status">
-            <p>
-              <Loader2 size={17} aria-hidden="true" /> Public research in
-              progress. Local results are shown below.
-            </p>
-            {onCancel && <button onClick={onCancel}>Cancel research</button>}
-          </div>
-        ) : (
-          r.incomplete && (
-            <div className="research incomplete" role="status">
-              <strong>Deep Scan incomplete</strong>
-              <p>
-                {research.reason ? reasonText[research.reason] : ""} Missing
-                checks are not counted as verification.
-              </p>
-              {!!research.missing.length && (
-                <small>Missing: {research.missing.join(", ")}</small>
-              )}
-              {research.reason && retryable(research.reason) && onRetry && (
-                <button onClick={onRetry}>
-                  <RotateCw size={16} aria-hidden="true" />
-                  Retry research
-                </button>
-              )}
-              {research.reason === "declined" && onPreview && (
-                <button onClick={onPreview}>Preview research fields</button>
-              )}
-            </div>
-          )
-        )}
-        {research.mode === "simulated" && (
-          <p className="simnote">
-            <Simulated /> Research results come from fictional fixtures. They
-            are not live findings and are not counted as completed checks.
-          </p>
-        )}
-        {r.scan.limitations.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </section>
-
-      {!!r.urgent.length && (
-        <section className="urgent" aria-labelledby="urgent">
-          <h2 id="urgent">Urgent warnings</h2>
-          <List items={r.urgent} empty="" />
+        {!!research.missing.length && <small>Not checked: {research.missing.join(", ")}</small>}
+        {r.scan.limitations
+          .filter((line) => !line.startsWith("Content not inspected"))
+          .map((line) => (
+            <p key={line}>{line}</p>
+          ))}
         </section>
-      )}
-
       <Card
         title="Research summary"
         subtitle="Five questions, supporting evidence, conflicts and unknowns"
@@ -739,10 +915,6 @@ export function Report({
         {!Object.values(r.groups).some((g) => g.length) && (
           <p>No warning patterns found in the submitted text.</p>
         )}
-        <h3>Supporting indicators</h3>
-        <List items={supporting} empty="None yet." />
-        <h3>Conflicting evidence</h3>
-        <List items={conflicts} empty="None found." />
         <details>
           <summary>All observations ({r.observations.length})</summary>
           <List items={r.observations} empty="None." />
@@ -792,11 +964,9 @@ export function Report({
           {" · "}
           <Official href="https://www.ncs.gov.in/">National Career Service</Official>
         </p>
-        {actions}
-        <p>
-          <small>{en.disclaimer}</small>
-        </p>
       </Card>
+      {lookup}
+      </details>
     </div>
   );
 }
@@ -884,7 +1054,7 @@ export function Consent({
       {label}
       <small>{hint}</small>
       <input
-        value={fields[key]}
+        value={fields[key] ?? ""}
         maxLength={key === "vacancyId" ? 30 : 80}
         onChange={(e) => change({ ...fields, [key]: e.target.value })}
       />
@@ -927,7 +1097,10 @@ export function Consent({
       )}
       {input("role", "Role", "Optional · helps match the vacancy")}
       {input("city", "City", "Optional")}
-      {input("vacancyId", "Vacancy ID", "Optional · from the listing")}
+      {input("vacancyId", "Vacancy ID", "Optional, from the listing")}
+      {input("recruiter", "Recruiter name", "Optional. Full name, used to find their hiring posts. Clear it to not send it.")}
+      {fields.posterProfile !== undefined &&
+        input("posterProfile", "Poster's LinkedIn profile name", "Optional. Used to read their job title and employer. Clear it to not send it.")}
       {!checked.ok && fields.employer.trim() && (
         <p role="alert">{checked.error} Remove private details.</p>
       )}
