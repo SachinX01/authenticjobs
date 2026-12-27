@@ -110,23 +110,11 @@ nav [aria-current] {
 .hero {
   padding: 22px 0 18px;
 }
-.art {
-  width: 29%;
-  margin-right: 3%;
-}
 .eyebrow {
   font-size: 12px;
   letter-spacing: 2px;
   font-weight: 850;
   text-transform: uppercase;
-}
-.eyebrow span {
-  width: 9px;
-  height: 9px;
-  background: #07988b;
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px #caf0ea;
-  margin-left: 4px;
 }
 h1,
 h2,
@@ -321,13 +309,6 @@ mark {
     padding: 7px 4px;
     flex-direction: column;
     gap: 3px;
-  }
-  .art {
-    width: 23%;
-    margin: 0;
-    position: absolute;
-    right: 0;
-    top: 12px;
   }
   .hero {
     position: relative;
@@ -617,7 +598,7 @@ details small {
   text-decoration: underline;
 }
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;
   --good: #0b6b3a;
   --good-bg: #e6f6ec;
   --warn: #7a4a00;
@@ -928,110 +909,6 @@ button:disabled {
   }
 }
 
-/* Dark theme follows the system setting. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --good: #6fdc9c;
-    --good-bg: #11301f;
-    --warn: #f3c26b;
-    --warn-bg: #2f2410;
-    --bad: #ff9b8a;
-    --bad-bg: #351612;
-    --muted: #a9b8c4;
-    --surface: #18232c;
-    --line: #2c3a45;
-  }
-  body {
-    color: #e6edf2;
-    background: #0c1217;
-  }
-  header,
-  .panel,
-  .cards button,
-  details.card,
-  select,
-  input:not([type="checkbox"]),
-  .consent pre {
-    background: #121b22;
-    border-color: var(--line);
-    color: #e6edf2;
-  }
-  header {
-    border-bottom-color: var(--line);
-  }
-  p,
-  small,
-  footer,
-  nav button,
-  .tabs button,
-  textarea::placeholder {
-    color: var(--muted);
-  }
-  .brand svg,
-  span,
-  a,
-  .entry button,
-  .eyebrow,
-  .tabs [aria-pressed="true"] {
-    color: #5fd6c6;
-  }
-  nav [aria-current],
-  i {
-    color: #5fd6c6;
-    background: #13312e;
-  }
-  .cards button + button i {
-    color: #a9b6ff;
-    background: #1d2340;
-  }
-  button:hover {
-    background: #1a2a33;
-  }
-  .primary {
-    background: #00a294;
-    color: #04110f;
-  }
-  .primary:hover {
-    background: #00bfae;
-  }
-  .entry,
-  article,
-  details,
-  aside,
-  .filebox,
-  .research.pending,
-  .job details {
-    background: var(--surface);
-    border-color: var(--line);
-  }
-  .urgent,
-  .danger {
-    color: var(--bad);
-  }
-  .urgent {
-    background: var(--bad-bg);
-  }
-  .research.incomplete {
-    border-color: #6b5320;
-  }
-  mark {
-    background: #5a4710;
-    color: #fff3cf;
-  }
-  .badge {
-    color: #c9c0ff;
-    background: #2a2450;
-  }
-  [role="alert"] {
-    color: var(--bad);
-  }
-  details .row {
-    border-bottom-color: var(--line);
-  }
-  .eyebrow span {
-    box-shadow: 0 0 0 4px #13312e;
-  }
-}
 
 /* Phases 12–17 report sections */
 .summary {

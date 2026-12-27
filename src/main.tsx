@@ -9,6 +9,8 @@ import {
   MessageSquareText,
   Link2,
   ArrowRight,
+  ArrowDown,
+  CircleCheck,
   ArrowLeft,
   FileText,
   ChevronRight,
@@ -19,8 +21,8 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./design.css";
 import { en } from "./i18n/en";
-import { Art } from "./components/Art";
 import { Directory, Quick, Entities } from "./pages/Tools";
 import { Report, Consent, DetailsForm } from "./pages/Report";
 import { buildReport, extractDetails, trackerResult, trackerSummary, type Details } from "./domain/report";
@@ -58,6 +60,28 @@ const paths = [
   "tracker",
   "recovery",
 ];
+const steps = [
+  [MessageSquareText, "Add the offer", "Paste a recruiter’s message or a job link, or upload a screenshot or PDF."],
+  [ScanLine, "Check for warning signs", "We look for payment requests, suspicious contact details and requests for sensitive information."],
+  [ShieldCheck, "Decide what to do next", "See what needs checking, get practical next steps and share the verdict on WhatsApp."],
+] as const;
+
+function HowItWorks() {
+  return (
+    <section className="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title" tabIndex={-1}>How it works</h2>
+      <ol>
+        {steps.map(([Icon, title, description], index) => (
+          <li key={title}>
+            <div className="step-icon"><Icon aria-hidden="true" size={26} /></div>
+            <h3>{index + 1}. {title}</h3>
+            <p>{description}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 const route = () => {
   const i = paths.indexOf(location.hash.slice(1));
   return [1, 2, 3, 6, 7].includes(i) ? i : 0;
@@ -229,26 +253,34 @@ function App() {
           </nav>
         </div>
       </header>
-      <main ref={main} tabIndex={-1}>
+      <main ref={main} tabIndex={-1} className={page === 0 ? "home" : undefined}>
         {!online && (
           <p role="status">
             Offline. Official sites and uncached file tools may be unavailable.
             Pasted text checks still work.
           </p>
         )}
+        <div className={page === 0 ? "intro" : "workspace"}>
         {page === 0 ? (
           <section className="hero">
             <div>
               <div className="eyebrow">
-                <span /> Recruitment safety
+                <ShieldCheck size={18} aria-hidden="true" /> Job safety for India
               </div>
-              <h1>
-                {en.title}
-                <span>.</span>
-              </h1>
+              <h1>Is this job<br /> offer <em>real?</em></h1>
               <p>{en.subtitle}</p>
+              <div className="assurances">
+                <CircleCheck size={17} /> Free to use
+                <CircleCheck size={17} /> No sign-up
+              </div>
+              <button className="explain" onClick={() => {
+                const heading = document.getElementById("guide-title");
+                heading?.focus({ preventScroll: true });
+                heading?.scrollIntoView({ block: "start" });
+              }}>
+                How it works <ArrowDown size={17} />
+              </button>
             </div>
-            <Art />
           </section>
         ) : (
           <button
@@ -269,6 +301,7 @@ function App() {
             {en.back}
           </button>
         )}
+        <div className={page === 0 ? "scanner-art" : "workspace"}>
         <section className="panel">
           {page === 4 && consenting && (
             <Consent
@@ -380,7 +413,7 @@ function App() {
                           }}
                         >
                           <FileText size={16} />
-                          Try a synthetic example
+                          Try an example
                         </button>
                       )}
                       <small>
@@ -417,7 +450,7 @@ function App() {
                   <div className="actions">
                     <small>
                       <LockKeyhole size={16} />
-                      {en.privacy}
+                      {page === 0 ? "Local scan on your device" : en.privacy}
                     </small>
                     {url && page === 0 && extractConfigured() && (
                       <button
@@ -577,6 +610,9 @@ function App() {
             />
           )}
         </section>
+        </div>
+        </div>
+        {page === 0 && <HowItWorks />}
         {(page === 0 || page === 5) && (
           <>
             <h2 className="more">More safety tools</h2>

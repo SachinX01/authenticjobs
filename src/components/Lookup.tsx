@@ -1,5 +1,5 @@
 ﻿import { useState } from "react";
-import { Official, repository, websites, report, portal } from "./Official";
+import { Official, repository, websites, portal } from "./Official";
 import type { ScanResult, VerificationTask } from "../domain/types";
 import { directory, names } from "../services/directory";
 import { compare } from "../domain/scan";
@@ -120,15 +120,13 @@ export function Lookup({
         )}
         <p>
           <Official href={source}>
-            {source === websites
+            {selected?.kind === "URL"
               ? "I4C website search"
               : "I4C suspect repository"}
           </Official>
-          {" · "}
-          <Official href={report}>Report a suspect</Official>
         </p>
         <small>
-          If a link is unavailable, use Suspect Search on the{" "}
+          To report a suspect or find Suspect Search, visit the{" "}
           <Official href={portal}>national portal</Official>
         </small>
         {supported && (
