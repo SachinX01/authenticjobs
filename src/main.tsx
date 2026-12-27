@@ -25,6 +25,8 @@ import "./design.css";
 import { en } from "./i18n/en";
 import { Directory, Quick, Entities } from "./pages/Tools";
 import { Report, Consent, DetailsForm } from "./pages/Report";
+import { CommunityCard } from "./components/CommunityCard";
+import { Moderation } from "./pages/Moderation";
 import { buildReport, extractDetails, trackerResult, trackerSummary, type Details } from "./domain/report";
 import {
   payload,
@@ -60,6 +62,8 @@ const paths = [
   "results",
   "tracker",
   "recovery",
+  "community",
+  "moderation",
 ];
 const steps = [
   [MessageSquareText, "Add the offer", "Paste a recruiter’s message or a job link, or upload a screenshot or PDF."],
@@ -85,7 +89,7 @@ function HowItWorks() {
 }
 const route = () => {
   const i = paths.indexOf(location.hash.slice(1));
-  return [1, 2, 3, 6, 7].includes(i) ? i : 0;
+  return [1, 2, 3, 6, 7, 8, 9].includes(i) ? i : 0;
 };
 function App() {
   const [tasks, record] = useState<VerificationTask[]>([]);
@@ -518,6 +522,8 @@ function App() {
           )}
           {page === 1 && <Directory initial={company} />}
           {page === 2 && <Quick />}
+          {page === 8 && <CommunityCard />}
+          {page === 9 && <Moderation />}
           {page === 6 && <Tracker done={() => go(6)} scan={() => reset()} />}
           {page === 7 && (
             <Recovery key={recoveryInitial.join(",")} initial={recoveryInitial} />
@@ -525,6 +531,7 @@ function App() {
           {page === 3 && (
             <>
               <h1>Privacy & limits</h1>
+              <p>Community checks send only the contacts you choose to AuthenticateJobs. Reports and corrections are separate private submissions for moderators. Community results are excluded from saved summaries, downloads and WhatsApp.</p>
               <p>
                 Opening WhatsApp sends the preview text to WhatsApp. Review
                 the employer, role and city before sharing. Evidence downloads
@@ -624,9 +631,9 @@ function App() {
           <>
             <h2 className="more">More safety tools</h2>
             <div className="cards">
-              {[Building2, WalletCards, BriefcaseBusiness, LifeBuoy].map(
+              {[Building2, WalletCards, BriefcaseBusiness, LifeBuoy, ShieldCheck].map(
                 (Icon, i) => (
-                  <button key={i} onClick={() => go([1, 2, 6, 7][i])}>
+                  <button key={i} onClick={() => go([1, 2, 6, 7, 8][i])}>
                     <i>
                       <Icon />
                     </i>
@@ -637,6 +644,7 @@ function App() {
                           "Before you pay or share",
                           "Job tracker",
                           "Recovery & reporting",
+                          "Report suspicious recruitment",
                         ][i]
                       }
                       <small>
@@ -646,6 +654,7 @@ function App() {
                             "Check a payment or document request",
                             "Review a job’s history and warnings",
                             "Get help after a suspicious request",
+                            "Send a private report, use a receipt or request a correction",
                           ][i]
                         }
                       </small>

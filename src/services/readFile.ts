@@ -5,7 +5,7 @@ import { limit } from "../domain/scan";
 
 type Progress = (message: string) => void;
 type Ask = (missing: number[], total: number) => Promise<boolean>;
-async function raster(page: PDFPageProxy, signal: AbortSignal) {
+export async function raster(page: PDFPageProxy, signal: AbortSignal) {
   const { width, height } = page.getViewport({ scale: 1 });
   const scale = Math.min(
     2.5,
