@@ -52,6 +52,8 @@ export interface ScanResult {
   applicableChecks: number;
   checks: Record<string, Status>;
   limitations: string[];
+  // Who appears to be hiring. Sets what counts as normal for the contact checks.
+  context?: { kind: "enterprise" | "agency" | "personal-post" | "general"; label: string; normal: string; employer?: string };
 }
 export type Stage =
   "discovered" | "applied" | "interview" | "offer" | "onboarding" | "closed";

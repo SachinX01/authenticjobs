@@ -491,6 +491,12 @@ function App() {
             <>
               <h1>Privacy & limits</h1>
               <p>
+                Opening WhatsApp sends the preview text to WhatsApp. Review
+                the employer, role and city before sharing. Evidence downloads
+                include scanned text only if you select that option. Store
+                those files privately.
+              </p>
+              <p>
                 {en.privacy} Clear your input or reload to discard it. Remove
                 names, IDs and private details before scanning.
               </p>
@@ -515,6 +521,7 @@ function App() {
           {page === 5 && result && report && (
             <Report
               report={report}
+              scanned={scanned}
               onRecovery={(ids = []) => {
                 go(7);
                 setRecoveryInitial(ids);

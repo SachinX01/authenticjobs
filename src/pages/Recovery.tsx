@@ -14,7 +14,7 @@ export function Recovery({ initial = [] }: { initial?: number[] }) {
       <h1>Recovery & reporting</h1>
       {!selected.length && (
         <p className="urgent">
-          Already paid? Contact your bank or payment provider and call 1930
+          Already paid? Contact your bank or payment provider and call <a href="tel:1930">1930</a>
           immediately in India.
         </p>
       )}
@@ -59,7 +59,7 @@ export function Recovery({ initial = [] }: { initial?: number[] }) {
         </p>
       )}
       <p>
-        <Official href={portal}>National Cyber Crime Reporting Portal</Official>
+        <a href="tel:1930">Call 1930</a> · <Official href={portal}>National Cyber Crime Reporting Portal</Official>
         {" · "}
         <Official href={report}>Report a suspect</Official>
       </p>

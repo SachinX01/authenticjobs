@@ -71,6 +71,6 @@ describe("reading fetched LinkedIn pages", () => {
 
   it("still warns about a look-alike link", () => {
     const result = scan("https://infosys-careers.com/job\n\n" + clean);
-    expect(result.findings.map((f) => f.ruleId)).toContain("domain");
+    expect(result.findings.map((f) => f.ruleId)).toContain("impersonation");
   });
 });

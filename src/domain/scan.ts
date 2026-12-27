@@ -1,7 +1,9 @@
 import { corroborated } from "./policy";
 import { decide } from "./decision";
+import { readContext } from "./context";
+import { personalDomains } from "./contacts";
 import { cleanField } from "./research";
-import { citiesIn } from "./listings";
+import { citiesIn, indiaBoards, indianBoard } from "./listings";
 import catalog from "../data/rules.json";
 import { directory, names } from "../services/directory";
 import type { Finding, ScanResult, Status } from "./types";
@@ -53,7 +55,7 @@ export function validate(text: string, url: boolean) {
 }
 const patterns = {
   Email: /\b[\w.+-]{1,64}@[\p{L}\d.-]+\.[\p{L}]{2,}/giu,
-  Phone: /(?:\+?91[- ]?)?[6-9](?:[ -]?\d){9}\b/g,
+  Phone: /(?<![\w+])(?<!\+\d{1,3}[ -])(?:(?:\(\+91\)|\+?91|0091|0)[ -]?)?[6-9](?:[ -]?\d){9}\b(?!@)/g,
   URL: /(?<![@\w.-])(?:https?:\/\/[^\s<>"']+|(?:[\p{L}\d-]{1,63}\.)+(?:com|in|org|net|example|co|io|jobs|dev|info)\b(?:\/\S*)?)/giu,
   Salary:
     /(?:salary|ctc|stipend|earn)\b[^\n;]{0,40}|\d+(?:\.\d+)?\s*(?:lpa|per month)/gi,
@@ -61,7 +63,7 @@ const patterns = {
   Purpose:
     /\b(?:training|equipment|registration|interview|onboarding|security|processing|exam(?:ination)?)\s+(?:fees?|charges?|deposit|payment)/gi,
   Documents:
-    /\b(?:aadhaar|aadhar|pan card|passport|bank details|bank account|identity proof|id proof)\b/gi,
+    /\b(?:aadhaar|aadhar|pan(?: card)?|passport|bank details|bank account|identity proof|id proof)\b/gi,
   "Payment ID": /\b[\w.-]{2,64}@[a-z]{2,30}\b(?!\.[a-z])/gi,
 };
 // Company and role reading. Labels are tried first, then the headline, then
@@ -231,10 +233,10 @@ export function extract(text: string) {
     ),
   );
   const post = readPost(text);
-  const nonEmployerHosts = /^(?:www\.)?(?:linkedin|lnkd|naukri|indeed|internshala|apna|foundit|shine|glassdoor|instahyre|cutshort|wellfound|hirist|iimjobs|gmail|googlemail|outlook|hotmail|yahoo|ymail|rediffmail|proton|protonmail|icloud|bit|tinyurl|docs\.google|forms\.gle|whatsapp|wa|t|telegram)\./i;
+  const nonEmployerHosts = /^(?:www\.)?(?:linkedin|lnkd|workindia|naukri|indeed|internshala|apna|foundit|shine|glassdoor|instahyre|cutshort|wellfound|hirist|iimjobs|gmail|googlemail|outlook|hotmail|yahoo|ymail|rediffmail|proton|protonmail|icloud|bit|tinyurl|docs\.google|forms\.gle|whatsapp|wa|t|telegram)\./i;
   const domainFallback = (fields.URL ?? [])
     .map((u) => host(u))
-    .find((h) => h && !nonEmployerHosts.test(h))
+    .find((h) => h && !indianBoard(h) && !nonEmployerHosts.test(h))
     ?.replace(/^www\./, "")
     .split(".")[0];
   const domainCompany = domainFallback && domainFallback.length >= 3
@@ -262,16 +264,27 @@ export function extract(text: string) {
 const rules = {
   secret:
     /\b(?:share|send|give|provide|tell|submit|enter|forward|need|confirm|reveal|request|asking for)\b.{0,55}?\b(?:otp|pin|password|cvv|one[- ]time (?:code|password)|verification code|code (?:sent|texted|delivered) to (?:your |the )?(?:registered )?(?:mobile|phone|email))\b|\b(?:otp|pin|password|cvv|one[- ]time code)\s+(?:required|needed|please)/i,
-  fee: /\b(?:registration|interview|training|equipment|onboarding|application|processing|recruitment|joining|security|refundable|upfront|job)\s+(?:fees?|charges?|deposit|payment)\b|\b(?:pay|deposit|transfer|send|remit)\s+(?:(?:a|the|us|an|only|refundable|small|of)\s+){0,4}(?:₹|rs\.?\s*\d|inr|\d|fees?|deposit|money)|\bfees?\s*(?:is |of |: )?(?:₹|rs|inr|\d|required)/i,
+  fee: /\b(?:pay|send money|transfer|deposit|make (?:a )?payment)\s+(?:(?:via|using|by|through|to|on)\s+)(?:upi|gpay|phonepe|paytm|[\w.-]+@[a-z]+(?![\w.]))\b|\b(?:approve|accept)\s+(?:the |a |our )?(?:upi )?collect request\b|\bupi payment (?:required|needed|mandatory)\b|\b(?:registration|interview|training|equipment|onboarding|application|processing|recruitment|joining|security|refundable|upfront|job)\s+(?:fees?|charges?|deposit|payment)\b|\b(?:pay|deposit|transfer|send|remit)\s+(?:(?:a|the|us|an|only|refundable|small|of)\s+){0,4}(?:₹|rs\.?\s*\d|inr|\d|fees?|deposit|money)|\bfees?\s*(?:is |of |: )?(?:₹|rs|inr|\d|required)/i,
   documents:
-    /\b(?:send|share|provide|upload|submit|need|required)\b.{0,60}(?:aadhaar|aadhar|pan\b|passport|bank (?:details|account)|id proof|identity proof)/i,
+    /\b(?:send|share|provide|upload|submit|need|required|give|forward)\b.{0,60}?\b(?:aadhaar|aadhar|pan|passport|bank (?:details|account)|id proof|identity proof|upi (?:id|address))\b|\b(?:aadhaar|aadhar|pan|upi id)(?: card| copy| number)?\s+(?:is |are )?(?:required|needed|mandatory)\b/i,
   pressure:
     /\b(?:urgent(?:ly)?|immediately|last chance|act now|within \d+ (?:minutes?|hours?)|today only|pay now)\b/i,
   promise:
     /\b(?:guaranteed? (?:job|selection|income|placement)|100% (?:job|selection)|easy money|earn .{1,25}without work)/i,
   process:
     /\b(?:no (?:interview|screening)(?!\s+(?:fees?|charges?|costs?|deposit)\b)|without (?:an )?interview(?!\s+(?:fees?|charges?)\b)|direct joining|instant selection)\b/i,
+  task: /\b(?:lik(?:e|ing)|rat(?:e|ing)|subscrib(?:e|ing) to)\s+(?:youtube|instagram|google|hotel|product|amazon|movie)\s*(?:videos?|posts?|reels?|channels?|reviews?|hotels?|products?|pages?)?|\b(?:prepaid|merchant|recharge)\s+tasks?\b|\btask[- ]based\s+(?:jobs?|work|earning|income)\b|\bper task\b/i,
 };
+// Job boards and social sites host listings for many employers. A link to
+// one is not a domain mismatch.
+const jobBoards =
+  /(?:^|\.)(?:indeed|foundit|shine|glassdoor|instahyre|cutshort|wellfound|hirist|iimjobs|linkedin|lnkd)\.(?:com|in|co\.in|co)$/;
+function severity(key: Rule): Finding["severity"] {
+  if (key === "secret") return "critical";
+  // Impersonation alone is moderate; with any request it is corroborated.
+  if (key === "fee" || key === "task") return "high";
+  return "moderate";
+}
 export function scan(
   text: string,
   url = false,
@@ -288,16 +301,22 @@ export function scan(
   const employer = directory.find((e) =>
     names(e).some((n) => n.toLowerCase() === company.trim().toLowerCase()),
   );
-  function flag(key: Rule, start: number, excerpt: string) {
+  const context = readContext({
+    text,
+    company,
+    employer,
+    urls: url ? [text.trim()] : fields.URL,
+  });
+  function flag(key: Rule, start: number, excerpt: string, note?: string) {
     if (findings.some((f) => f.ruleId === key)) return;
-    const [category, explanation, recommendedAction] = catalog.rules[key];
+    const [category, standard, recommendedAction] = catalog.rules[key];
+    const explanation = note ?? standard;
     checks[category] = "concern";
     findings.push({
       id: crypto.randomUUID(),
       ruleId: key,
       category,
-      severity:
-        key === "secret" ? "critical" : key === "fee" ? "high" : "moderate",
+      severity: severity(key),
       status: "concern",
       start,
       end: start + excerpt.length,
@@ -387,7 +406,12 @@ export function scan(
                   /^(?:pay|deposit|transfer|send|remit)\s+(?:rs\.?|inr|₹)?\s*[\d,]+(?:\.\d+)?/i,
                 )?.[0]
             : undefined;
-        flag(key, part.index + m.index, amount ?? m[0]);
+        const note = key === "fee" && /\b(?:upi|gpay|phonepe|paytm|collect request)\b|\w+@\w+/i.test(clause)
+          ? "A hiring payment was requested. Do not approve a UPI collect request or enter a UPI PIN to receive money."
+          : key === "secret" && /\b(?:upi|otp)\b/i.test(clause)
+            ? "Never share an OTP or UPI PIN with a recruiter."
+            : undefined;
+        flag(key, part.index + m.index, amount ?? m[0], note);
       }
     }
   }
@@ -405,26 +429,65 @@ export function scan(
   checks["Employer listing"] = employer ? "no issue observed" : "unknown";
   checks["Recruiter identity"] = "unknown";
   checks["Vacancy"] = "unknown";
+  // One address is one issue: it produces at most one finding, chosen by the
+  // posting context, however many checks it fails.
+  const domainFlagged = () =>
+    findings.some((f) => f.ruleId === "domain" || f.ruleId === "impersonation");
   for (const v of contacts) {
     const email = fields.Email.includes(v);
     const d = host(email ? v.split("@")[1] : v);
-    if (email && /^(gmail|outlook|yahoo|hotmail)\.com$/.test(d))
-      flag("personal", text.indexOf(v), v);
+    const pos = text.indexOf(v);
+    // A branded link can be misleading even without a named employer.
+    const board = !email && !indianBoard(d) && indiaBoards.find(({ host }) => {
+      const brand = host.split(".")[0];
+      return d.split(".").some(label => label === brand || label.startsWith(brand + "-"));
+    });
+    if (board) {
+      flag("domain", pos, v, "This link uses the " + board.platform + " name outside " + board.host + ". Open the platform independently to check the listing.");
+      continue;
+    }
+    const mailbox = email && personalDomains.test(d);
     const approved = (employer ? [employer] : directory).flatMap((e) =>
       email
         ? e.officialDomains
         : [...e.officialDomains, host(e.website), host(e.careersUrl)],
     );
-    if (email && employer && !employer.officialDomains.length) {
-      if (!findings.some((f) => f.ruleId === "domain"))
-        checks["Domain warning"] = "unknown";
-      continue;
-    }
-    const match = compare(d, approved);
-    if (match === "look-alike" || (employer && match === "mismatch"))
-      flag("domain", text.indexOf(v), v);
-    if (!d && !findings.some((f) => f.ruleId === "domain"))
+    const unpublished = email && !!employer && !employer.officialDomains.length;
+    const match = !d || unpublished ? "unknown" : compare(d, approved);
+    const offDomain =
+      match === "look-alike" || (!!employer && match === "mismatch" && (email || (!indianBoard(d) && !jobBoards.test(d))));
+    // Check states are display only. The finding below is the one deduction.
+    if (mailbox) checks["Personal email"] = "concern";
+    if (offDomain) checks["Domain warning"] = "concern";
+    if (match === "look-alike")
+      // A look-alike of a known brand is impersonation in any context.
+      flag("impersonation", pos, v);
+    else if (mailbox)
+      // Routine for agencies and personal posts, not for a large employer.
+      flag(
+        context.kind === "enterprise" ? "impersonation" : "personal",
+        pos,
+        v,
+        context.kind === "agency" || context.kind === "personal-post"
+          ? "Small Indian staffing agencies and individual recruiters often use a personal mailbox. That is common, but it does not show which company they recruit for."
+          : undefined,
+      );
+    else if (offDomain) flag("domain", pos, v);
+    if ((!d || unpublished) && !domainFlagged())
       checks["Domain warning"] = "unknown";
+  }
+  if (context.kind === "agency" && employer)
+    limitations.push(
+      "This looks like an agency recruiting for " +
+        employer.name +
+        ". Ask " +
+        employer.name +
+        " through its official careers page whether it works with this agency.",
+    );
+  // A personal post that never names the hiring company cannot be checked.
+  if (context.kind === "personal-post" && !company && sufficient && !url) {
+    const line = text.trim().split(/\r?\n/)[0]!.slice(0, 80);
+    flag("anonymous", text.indexOf(line), line);
   }
   if (employer && !employer.officialDomains.length && fields.Email.length)
     limitations.push(
@@ -444,14 +507,16 @@ export function scan(
           : "Check each address independently."),
     );
   if (url) fields.Hostname = [host(text)];
-  fields.Phone = fields.Phone.map(
+  fields.Phone = [...new Set(fields.Phone.map(
     (v) => "+91" + v.replace(/\D/g, "").slice(-10),
-  );
+  ))];
   fields.Email = fields.Email.map((v) => v.toLowerCase());
-  const combined = corroborated(findings.map((f) => f.ruleId));
-  if (combined)
+  const ids = findings.map((f) => f.ruleId);
+  if (corroborated(ids))
     limitations.push(
-      "An unusual domain, time pressure and a sensitive request occurred together. Pause and verify independently.",
+      ids.includes("impersonation")
+        ? "A contact that does not belong to the named employer appeared together with a request or pressure. Pause and verify independently."
+        : "An unusual domain, time pressure and a sensitive request occurred together. Pause and verify independently.",
     );
   const statuses = Object.values(checks);
   return {
@@ -463,6 +528,7 @@ export function scan(
     findings,
     checks,
     limitations: [...new Set(limitations)],
+    context,
     completedChecks: statuses.filter(
       (s) => s === "concern" || s === "no issue observed",
     ).length,

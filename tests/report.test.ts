@@ -85,7 +85,8 @@ it("groups one personal, off-domain address into a single contact finding", () =
   const text =
     "Company: TCS\nInterview for the developer role. Reply to tcs.hiring@gmail.com with your resume.";
   const s = scan(text);
-  expect(s.findings.map((f) => f.ruleId).sort()).toEqual(["domain", "personal"]);
+  // One address is one finding, even though it is both personal and off-domain.
+  expect(s.findings.map((f) => f.ruleId)).toEqual(["impersonation"]);
   const r = buildReport(s, text, local);
   const contact = r.observations.filter((o) => o.section === "contact" && o.kind === "concern");
   expect(contact).toHaveLength(1);

@@ -21,7 +21,7 @@ import type { DeepScanSummary, Finding, Level, ScanResult, Source, Status } from
 import { readPost } from "./scan";
 import { analyzeContacts, mask, type ContactAnalysis } from "./contacts";
 import { decide, evidenceQuality, policyVersion, type Dimension, type Severity } from "./decision";
-import { describePay, experienceOverlaps, parseExperience, parsePay } from "./salary";
+import { benchmarkPay, describePay, experienceOverlaps, parseExperience, parsePay } from "./salary";
 import { canonicalCity, citiesIn } from "./listings";
 import { chooseSummary, type Sentence } from "./summary";
 import catalog from "../data/rules.json";
@@ -50,6 +50,7 @@ export interface Observation {
 }
 export type Tone = "good" | "warn" | "bad" | "unknown";
 export interface Comparison {
+  benchmark?: boolean;
   id: "location" | "listingLocation" | "workMode" | "contact" | "salary" | "experience";
   label: string;
   advertised: string;
@@ -270,7 +271,7 @@ export function buildReport(
   const observations: Observation[] = [];
   const byAddress = new Map<string, Finding[]>();
   for (const f of scan.findings) {
-    if (f.ruleId === "personal" || f.ruleId === "domain") {
+    if (f.ruleId === "personal" || f.ruleId === "domain" || f.ruleId === "impersonation") {
       const key = f.evidenceExcerpt.toLowerCase();
       byAddress.set(key, [...(byAddress.get(key) ?? []), f]);
       continue;
@@ -293,16 +294,33 @@ export function buildReport(
     });
   }
   const route = contacts.official.route;
+  const consumed = new Set<string>();
   for (const e of contacts.emails) {
     const address = (fields.Email ?? []).find((x) => mask(x.toLowerCase()) === e.masked && x.toLowerCase().endsWith("@" + e.domain)) ?? "";
-    const local = byAddress.get(address.toLowerCase()) ?? [...byAddress.entries()].find(([k]) => k.endsWith("@" + e.domain))?.[1] ?? [];
+    const key = byAddress.has(address.toLowerCase()) ? address.toLowerCase() : [...byAddress.keys()].find((k) => k.endsWith("@" + e.domain));
+    const local = (key && byAddress.get(key)) || [];
+    if (key) consumed.add(key);
     const confirmed = contacts.confirmedMismatch.includes(e);
     if (local.length || confirmed) {
-      const ruleId = local.find((f) => f.ruleId === "domain") || e.verdict === "look-alike" || e.verdict === "different domain" ? "domain" : "personal";
+      // The scan already chose one rule for this address from the posting
+      // context. Research-only mismatches fall back to the verdict.
+      const impersonation = local.find((f) => f.ruleId === "impersonation");
+      const ruleId = impersonation
+        ? "impersonation"
+        : local.find((f) => f.ruleId === "domain") || e.verdict === "look-alike" || e.verdict === "different domain"
+          ? "domain"
+          : "personal";
+      const contextual = local.find((f) => f.ruleId === "personal" && f.explanation !== catalog.rules.personal[1]);
       observations.push({
         id: "contact:" + e.masked,
         section: "contact",
-        claim: (e.verdict === "unknown" ? local.map((f) => f.explanation).join(" ") || e.explanation : e.explanation),
+        claim: impersonation
+          ? impersonation.category + ". " + impersonation.explanation
+          : contextual
+            ? contextual.explanation
+            : e.verdict === "unknown"
+              ? local.map((f) => f.explanation).join(" ") || e.explanation
+              : e.explanation,
         kind: "concern",
         status: e.verdict === "look-alike" ? "Look-alike domain" : e.verdict === "personal mailbox" ? "Personal mailbox" : "Different domain",
         sourceType: local[0]?.sourceType ?? "public research",
@@ -310,8 +328,10 @@ export function buildReport(
         excerpt: e.masked,
         sources: [],
         date: local[0]?.createdAt,
-        severity: "moderate",
-        limitation: "Neither a personal mailbox nor a different domain proves impersonation.",
+        severity: impersonation?.severity ?? "moderate",
+        limitation: impersonation
+          ? "On its own this does not prove impersonation, but large employers recruit through their own domain."
+          : "Neither a personal mailbox nor a different domain proves impersonation.",
         nextAction: route ? "Reply only through the official channel: " + route.label + "." : local[0]?.recommendedAction ?? catalog.rules.personal[2],
         policyUrl: local.find((f) => f.sourceRef)?.sourceRef,
         ruleId,
@@ -330,7 +350,32 @@ export function buildReport(
         limitation: "A matching domain does not confirm the sender or the recruiter’s authority.",
       });
   }
-  if (contacts.messagingOnly)
+  // Links flagged by the scan (look-alike or off-domain websites) are
+  // contact observations too, one per link.
+  for (const [key, local] of byAddress) {
+    if (consumed.has(key) || key.includes("@")) continue;
+    const f = local.find((x) => x.ruleId === "impersonation") ?? local[0]!;
+    observations.push({
+      id: "contact:link:" + (hostOf(/^https?:/i.test(key) ? key : "https://" + key) || key),
+      section: "contact",
+      claim: f.category + ". " + f.explanation,
+      kind: "concern",
+      status: f.ruleId === "impersonation" ? "Look-alike domain" : "Different domain",
+      sourceType: f.sourceType,
+      origin: "local",
+      excerpt: f.evidenceExcerpt.slice(0, 160),
+      sources: [],
+      date: f.createdAt,
+      severity: f.severity,
+      nextAction: f.recommendedAction,
+      policyUrl: f.sourceRef,
+      ruleId: f.ruleId,
+    });
+  }
+  // Agencies and personal posts often recruit by phone, WhatsApp or DM.
+  // Telegram-only contact stays a concern in every context.
+  const informal = scan.context?.kind === "agency" || scan.context?.kind === "personal-post";
+  if (contacts.messagingOnly && (!informal || /\btelegram\b/i.test(text)))
     observations.push({
       id: "contact:messaging-only",
       section: "contact",
@@ -589,7 +634,8 @@ export function buildReport(
       result: details.salary ? "Disclosed" : "Undisclosed",
       tone: "unknown",
       simulated: false,
-      note: "Missing or unusual pay is not evidence of fraud. Market comparison needs dated, licensed data for the same city and seniority, which is not configured.",
+      note: "Unusual pay alone does not indicate fraud. Historical India benchmarks cover software and analytics roles with 0–3 or 4–6 years of experience.",
+      ...benchmarkPay(details.role, advertisedExp, parsePay(text)),
     },
     {
       id: "experience",
