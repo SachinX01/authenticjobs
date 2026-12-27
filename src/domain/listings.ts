@@ -25,6 +25,15 @@ export interface Board {
   host: string;
 }
 
+export const indiaBoards: Board[] = [
+  { platform: "Naukri", host: "naukri.com" },
+  { platform: "Internshala", host: "internshala.com" },
+  { platform: "Apna", host: "apna.co" },
+  { platform: "WorkIndia", host: "workindia.in" },
+];
+export const indianBoard = (host: string) =>
+  indiaBoards.find(b => host === b.host || host.endsWith("." + b.host));
+
 export const cityNames = [
   "Navi Mumbai", "Mumbai", "Bombay", "Thane", "Pune", "Poona", "Bengaluru", "Bangalore",
   "Banglore", "Bangaluru", "Benguluru", "Hyderabad", "Hydrabad", "Chennai", "Madras",
@@ -59,6 +68,7 @@ const within = (host: string, domains: string[]) =>
 export function jobPage(url: string) {
   try {
     const u = new URL(url);
+    if (indianBoard(u.hostname)?.platform === "Internshala" && /^\/internship\/detail\/[^/]+/i.test(u.pathname)) return true;
     if (/^\/(?:in|pub|company|school|posts|feed)\//i.test(u.pathname)) return false;
     return (
       /\/(?:jobs?|job-listings?|listings?|viewjob|careers?|vacanc\w*|openings?|positions?|j|requisitions?)(?:[/\-_.]|$)/i.test(u.pathname) ||

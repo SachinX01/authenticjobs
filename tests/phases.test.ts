@@ -396,7 +396,7 @@ describe("Phase 18 · personalized actions, recovery and tracking", async () => 
     expect(job.currentConcern).toBe("High concern");
     const again = report(fee);
     job = attach(job, "", "", "offer", trackerResult(again), [], trackerSummary(again));
-    expect(job.entries[2].repeated).toEqual(expect.arrayContaining(["fee", "personal"]));
+    expect(job.entries[2].repeated).toEqual(expect.arrayContaining(["fee", "impersonation"]));
     expect(openRules(job).filter((id) => id === "fee")).toHaveLength(1);
     const clean = report("Company: Infosys\nThanks. HR will call you. Contact hr@infosys.com");
     job = attach(job, "", "", "offer", trackerResult(clean), [], trackerSummary(clean));
