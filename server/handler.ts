@@ -3,7 +3,7 @@ import {
   employerFacts,
   validateRequest,
   type RelatedPost,
-  type ResearchCheck,
+  type ResearchCheck, type CompanyRating,
   type ResearchResponse,
 } from "../src/domain/research.ts";
 import type { ResearchConfig } from "./config.ts";
@@ -42,6 +42,7 @@ export function crossOrigin(request: Request, allowed: string[]) {
 type Log = (event: Record<string, unknown>) => void;
 export interface Cached {
   checks: ResearchCheck[];
+  ratings?: CompanyRating[];
   expiresAt: number;
 }
 
@@ -233,7 +234,7 @@ export function createHandler(
               sources: [],
             },
         ),
-        {},
+        { ratings: fresh.ratings },
         "cache",
       );
 
@@ -261,7 +262,13 @@ export function createHandler(
         : result.posts?.filter((p) => allowedLink(p.url, provider.hosts));
       const found = Array.isArray(result) ? undefined : result.poster;
       const poster = found && allowedLink(found.url, provider.hosts) ? found : undefined;
-      return respond(checks, { posts, poster }, "provider");
+      const ratings = Array.isArray(result) ? undefined : result.ratings?.filter((x) => allowedLink(x.url, provider.hosts));
+      const entry = cache.get(key);
+      if (entry && ratings?.length) {
+        entry.ratings = ratings;
+        persist();
+      }
+      return respond(checks, { posts, poster, ratings }, "provider");
     } catch (error) {
       if (request.signal.aborted) return finish(new Response(null, { status: 499 }), { reason: "cancelled" });
       if (error instanceof QuotaError)

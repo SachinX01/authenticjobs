@@ -1073,3 +1073,19 @@ button:disabled {
 .act .help { align-self: flex-start; }
 details.fulldetails > summary { cursor: pointer; font-weight: 700; padding: 0.75rem 0; min-height: 44px; }
 details.fulldetails > :not(summary) { margin-top: 1rem; }
+
+.meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0.75rem 0; }
+.meter span { text-align: center; font-size: 12px; font-weight: 700; padding-top: 0.35rem; border-top: 8px solid var(--line); border-radius: 4px; color: var(--muted); }
+.meter .m-good.on { border-color: var(--good); color: var(--good); }
+.meter .m-warn.on { border-color: var(--warn); color: var(--warn); }
+.meter .m-bad.on { border-color: var(--bad); color: var(--bad); }
+.ratings { margin: 0.75rem 0; }
+.ratings h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.rating-tiles { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.35rem; }
+.rating-tile { flex: 1 1 15rem; display: flex; align-items: center; gap: 1rem; padding: 0.9rem 1.25rem; border: 2px solid #e0a100; border-radius: 14px; background: #fff8e1; color: #1f2d2b; text-decoration: none; }
+.rating-tile:hover { box-shadow: 0 4px 14px rgb(224 161 0 / 0.3); }
+.rating-tile > strong { font-size: 3rem; line-height: 1; flex: none; white-space: nowrap; }
+.rating-tile > span { display: flex; flex-direction: column; }
+.rating-tile small { color: #5a5a4a; }
+.stars { position: relative; display: inline-block; width: max-content; font-size: 1.4rem; line-height: 1.2; color: #d8d3c0; letter-spacing: 2px; }
+.stars > span { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #e0a100; }

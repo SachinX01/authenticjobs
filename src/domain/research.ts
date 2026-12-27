@@ -68,6 +68,12 @@ export interface RelatedPost extends ResearchSource {
   by: "company" | "recruiter";
   publishedAt?: string;
 }
+export interface CompanyRating {
+  site: "AmbitionBox" | "Glassdoor";
+  rating: number;
+  reviews?: string;
+  url: string;
+}
 // The person who published a fetched post, as their public profile describes
 // them. Self-reported, so it never counts as a check.
 export interface PosterProfile {
@@ -102,6 +108,7 @@ export interface ResearchResponse {
   // Missing when posts were not searched.
   posts?: RelatedPost[];
   poster?: PosterProfile;
+  ratings?: CompanyRating[];
   usage: { calls: number; perScanCap: number; monthlyRemaining: number | null };
 }
 
@@ -327,6 +334,14 @@ export function validateResponse(
           recruits: p.recruits === true,
         }
       : undefined;
+  const ratings = Array.isArray(r.ratings)
+    ? r.ratings.slice(0, 2).flatMap((x: Partial<CompanyRating>) =>
+        x && typeof x.url === "string" && (x.site === "AmbitionBox" || x.site === "Glassdoor") &&
+        typeof x.rating === "number" && x.rating >= 1 && x.rating <= 5
+          ? [{ site: x.site, rating: x.rating, reviews: text(x.reviews, 12), url: x.url.slice(0, 300) }]
+          : [],
+      )
+    : undefined;
   const usage = (r.usage ?? {}) as Partial<ResearchResponse["usage"]>;
   return {
     ok: true,
@@ -344,6 +359,7 @@ export function validateResponse(
       checks,
       posts,
       poster,
+      ratings,
       usage: {
         calls: Number(usage.calls) || 0,
         perScanCap: Number(usage.perScanCap) || 0,

@@ -81,9 +81,6 @@ try {
     await click("Quick check");
     await page.locator("select").first().selectOption({ index: 5 });
     await page.getByText(/Critical/).waitFor();
-    await click("Employers");
-    await page.locator("input").fill("unknown");
-    await page.getByText(/Unlisted employer/).waitFor();
     await check();
     assert.deepEqual(external, []);
     assert.equal(

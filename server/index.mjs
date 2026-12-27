@@ -61,6 +61,7 @@ const types = {
   ".gz": "application/gzip",
   ".json": "application/json",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
 };
 function serveStatic(req, res) {

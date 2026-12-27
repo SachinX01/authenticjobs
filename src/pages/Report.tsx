@@ -433,6 +433,68 @@ function PostedBy({ r, author }: { r: DeepScanReport; author?: Author }) {
   );
 }
 
+// A position on three steps, taken from the verdict. There is no made-up number.
+function Meter({ tone }: { tone: "good" | "warn" | "bad" | "unknown" }) {
+  const steps = [["good", "Low risk"], ["warn", "Careful"], ["bad", "High risk"]] as const;
+  return (
+    <div className="meter" role="img" aria-label={"Risk meter: " + (steps.find((s) => s[0] === tone)?.[1] ?? "not enough information")}>
+      {steps.map(([key, label]) => (
+        <span key={key} className={"m-" + key + (key === tone ? " on" : "")}>{label}</span>
+      ))}
+    </div>
+  );
+}
+
+function Ratings({ r }: { r: DeepScanReport }) {
+  const list = r.research.ratings?.filter((x) => linkable(x.url));
+  if (!list?.length) return null;
+  return (
+    <section className="ratings" aria-label="Employee ratings">
+      <h2>What employees say about this company</h2>
+      <div className="rating-tiles">
+        {list.map((x) => (
+          <a key={x.site} className="rating-tile" href={x.url} target="_blank" rel="noopener noreferrer">
+            <strong>{x.rating.toFixed(1)}</strong>
+            <span>
+              <span className="stars" aria-hidden="true">
+                ★★★★★
+                <span style={{ width: (x.rating / 5) * 100 + "%" }}>★★★★★</span>
+              </span>
+              <span>out of 5 on {x.site}</span>
+              {x.reviews && <small>{x.reviews} reviews ↗</small>}
+            </span>
+          </a>
+        ))}
+      </div>
+      <small>Rates the company, not this job offer. From search results, so it may be out of date.</small>
+    </section>
+  );
+}
+
+// Shown when the company could not be confirmed, often a small firm or agency.
+function AskYourself({ r }: { r: DeepScanReport }) {
+  const site = r.research.items.find((x) => x.id === "website");
+  const confirmed = r.employer || (site?.origin !== "simulated" && site?.status === "matched");
+  if (confirmed && r.concern !== "Insufficient information") return null;
+  return (
+    <section className="never" aria-labelledby="ask">
+      <h2 id="ask"><CircleHelp size={20} aria-hidden="true" /> We could not confirm much. Check these yourself</h2>
+      <strong>Ask the recruiter</strong>
+      <ol>
+        <li>Are you the company, or an agency hiring for it? Which company will pay my salary?</li>
+        <li>Do I pay anything for registration, training, uniform or a deposit?</li>
+        <li>What is the office address, and can I visit before sharing documents?</li>
+        <li>Can you send the offer from a company email address?</li>
+      </ol>
+      <strong>Then check</strong>
+      <ul>
+        <li>Search the company name and address on Google Maps and read the reviews.</li>
+        <li>Call the company on a number you found yourself, not the one in the message.</li>
+      </ul>
+    </section>
+  );
+}
+
 function RelatedPosts({ r }: { r: DeepScanReport }) {
   if (r.research.mode !== "live") return null;
   const posts = r.research.posts;
@@ -708,6 +770,8 @@ export function Report({
             <p>{verdict.help}</p>
           </div>
         </div>
+        <Meter tone={verdict.tone} />
+        <Ratings r={r} />
         {r.employer && (
           <p className="cta">
             <Official href={r.employer.careersUrl}>Open the official careers page</Official>
@@ -768,6 +832,7 @@ export function Report({
           </p>
         )}
       </section>
+      <AskYourself r={r} />
       <PostedBy r={r} author={author} />
 
       <section className="act" aria-label="Your options">

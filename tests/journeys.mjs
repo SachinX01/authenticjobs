@@ -155,9 +155,6 @@ try {
     assert.equal(await page.locator("input:visible").count(), 0);
     assert((await page.pdf()).length > 5000);
     await page.emulateMedia({ media: "screen" });
-    await page.goto(origin + "/#employers");
-    await see("Employer directory");
-    await fit();
     await click("Scanner");
     await scan("Pay a fee to sample@upi");
     await see(/Payment ID lookup support/);

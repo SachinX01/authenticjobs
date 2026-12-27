@@ -127,7 +127,14 @@ export function readPost(text: string) {
     }
     return "";
   };
+  // A registered name such as "RITHVIKA GOLD PVT LTD" on a line of its own.
+  const registered = lines
+    .map((l) =>
+      l.match(/^(?:m\/s\.?\s*)?([\p{L}\d][\p{L}\d&.'\u2019() -]{1,90}?[\s,]+\(?(?:pvt\.?\s*ltd|private\s+limited|limited|ltd|llp)\b\.?\)?)$/iu)?.[1],
+    )
+    .find((c) => c && c.split(/\s+/).length <= 10 && /^[\p{Lu}\d]/u.test(c) && !/\b(?:hiring|we|our|at|for|with|is|are|join)\b/i.test(c));
   let company =
+    pickCompany(registered) ||
     find("[Ww]e(?:['\u2019]re| are)[ \\t]+" + name + "(?:[ \\t]*\\([^)]{2,80}\\))?[ \\t]+(?:is[ \\t]+)?[Hh]iring\\b") ||
     find("\\b(?:[Hh]iring|HIRING)\\b[^.\\n|!?]{0,80}?\\b[Aa]t[ \\t]+" + name) ||
     find(name + "[ \\t]+(?:is|are)[ \\t]+(?:[Nn]ow[ \\t]+)?(?:[Hh]iring|[Ll]ooking for)\\b") ||

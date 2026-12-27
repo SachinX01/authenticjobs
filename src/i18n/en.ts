@@ -1,7 +1,6 @@
 export const en = {
   nav: [
     "Scanner",
-    "Employers",
     "Quick check",
     "Privacy",
     "Tracker",
