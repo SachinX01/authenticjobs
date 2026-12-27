@@ -68,7 +68,7 @@ it("maps live results for a curated employer and keeps only approved links", asy
   expect(c.offices.values).toEqual(["Mumbai"]);
   for (const check of body.checks)
     for (const s of check.sources) expect(s.url).not.toContain("scam-blog");
-  expect(calls).toHaveLength(3);
+  expect(calls).toHaveLength(4);
   expect(calls.every((x) => x.auth === "Bearer " + key)).toBe(true);
   expect(calls.map((x) => x.body.query).join(" ")).not.toMatch(/@|\d{7,}/);
   expect(JSON.stringify(body) + JSON.stringify(events)).not.toContain(key);
@@ -93,7 +93,7 @@ it("identifies a likely official site for an unlisted employer but not look-alik
   expect(c.offices.values).toEqual(["Mumbai"]);
   expect(c.listings.status).toBe("not checked");
   expect(JSON.stringify(body)).not.toContain("northwind-talent-jobs.com");
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(3);
 });
 
 it("treats provider limits as quota and partial failures as incomplete", async () => {

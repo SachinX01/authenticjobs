@@ -36,6 +36,8 @@ export interface ResearchRequest {
   role?: string;
   city?: string;
   vacancyId?: string;
+  recruiter?: string;
+  posterProfile?: string;
 }
 export interface ResearchSource {
   title: string;
@@ -61,6 +63,20 @@ export interface ListingGroup {
   differences: string[];
   copies: ListingCopy[];
 }
+// Public hiring posts that name the company. Context only, never a check.
+export interface RelatedPost extends ResearchSource {
+  by: "company" | "recruiter";
+  publishedAt?: string;
+}
+// The person who published a fetched post, as their public profile describes
+// them. Self-reported, so it never counts as a check.
+export interface PosterProfile {
+  name: string;
+  title: string;
+  employer: string;
+  url: string;
+  status: "listed" | "different" | "unreadable";
+}
 export interface ResearchCheck {
   id: ResearchCheckId;
   status: ResearchStatus;
@@ -82,6 +98,9 @@ export interface ResearchResponse {
   complete: boolean;
   reason?: "timeout" | "unavailable" | "partial";
   checks: ResearchCheck[];
+  // Missing when posts were not searched.
+  posts?: RelatedPost[];
+  poster?: PosterProfile;
   usage: { calls: number; perScanCap: number; monthlyRemaining: number | null };
 }
 
@@ -94,13 +113,15 @@ const statuses: ResearchStatus[] = [
   "not checked",
   "not applicable",
 ];
-export const fieldLimits = { employer: 80, role: 80, city: 60, vacancyId: 30 };
+export const fieldLimits = { employer: 80, role: 80, city: 60, vacancyId: 30, recruiter: 60, posterProfile: 100 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const shapes: Record<keyof typeof fieldLimits, RegExp> = {
   employer: /^[\p{L}\p{N}][\p{L}\p{N}&.,'()\- ]*$/u,
   role: /^[\p{L}\p{N}][\p{L}\p{N}&.,'()/+#\- ]*$/u,
   city: /^[\p{L}][\p{L}.\- ]*$/u,
   vacancyId: /^[A-Za-z0-9][A-Za-z0-9\-_/]*$/,
+  recruiter: /^\p{L}[\p{L}.'\- ]*$/u,
+  posterProfile: /^[\p{L}\p{N}][\p{L}\p{N}\-]*$/u,
 };
 
 // Values that look like private identifiers are rejected, never forwarded.
@@ -146,18 +167,20 @@ export function validateRequest(body: unknown): Checked<ResearchRequest> {
     }
     if (typeof raw !== "string")
       return { ok: false, error: key + " must be text." };
-    const v = cleanField(raw);
+    const v = key === "posterProfile" ? raw.trim() : cleanField(raw);
     if (key === "employer" && v.length < 2)
       return { ok: false, error: "Employer is required." };
     if (v.length > fieldLimits[key] || !shapes[key].test(v))
       return { ok: false, error: "Invalid " + key + "." };
-    if (looksPrivate(v) && key !== "vacancyId")
+    // Profile addresses often end in digits. Their shape already excludes
+    // email addresses and links.
+    if (looksPrivate(v) && key !== "vacancyId" && key !== "posterProfile")
       return { ok: false, error: key + " looks like a private identifier." };
     if (
-      key === "vacancyId" &&
+      (key === "vacancyId" || key === "posterProfile") &&
       (/^\+?(?:91)?[6-9]\d{9}$/.test(v) || /^\d{12}$/.test(v))
     )
-      return { ok: false, error: "vacancyId looks like a private identifier." };
+      return { ok: false, error: key + " looks like a private identifier." };
     value[key] = v;
   }
   return { ok: true, value };
@@ -231,7 +254,7 @@ export function validateResponse(
         : undefined,
       checkedAt: text(item.checkedAt, 30),
       expiresAt: text(item.expiresAt, 30),
-      scope: text(item.scope, 200),
+      scope: text(item.scope, 400),
       groups: Array.isArray(item.groups)
         ? item.groups.slice(0, 10).flatMap((g: Partial<ListingGroup>) => {
             if (!g || !matches.includes(g.match as ListingMatch)) return [];
@@ -275,6 +298,33 @@ export function validateResponse(
         : undefined,
     });
   }
+  const posts = Array.isArray(r.posts)
+    ? r.posts.slice(0, 6).flatMap((p: Partial<RelatedPost>) =>
+        p && typeof p.url === "string" && (p.by === "company" || p.by === "recruiter")
+          ? [
+              {
+                by: p.by,
+                title: text(p.title, 120) ?? "",
+                url: p.url.slice(0, 300),
+                publisher: text(p.publisher, 80) ?? "",
+                checkedAt: text(p.checkedAt, 30) ?? "",
+                publishedAt: text(p.publishedAt, 40),
+              },
+            ]
+          : [],
+      )
+    : undefined;
+  const p = r.poster;
+  const poster: PosterProfile | undefined =
+    p && typeof p.url === "string" && ["listed", "different", "unreadable"].includes(p.status)
+      ? {
+          name: text(p.name, 80) ?? "",
+          title: text(p.title, 120) ?? "",
+          employer: text(p.employer, 120) ?? "",
+          url: p.url.slice(0, 300),
+          status: p.status,
+        }
+      : undefined;
   const usage = (r.usage ?? {}) as Partial<ResearchResponse["usage"]>;
   return {
     ok: true,
@@ -290,6 +340,8 @@ export function validateResponse(
           ? r.reason
           : undefined,
       checks,
+      posts,
+      poster,
       usage: {
         calls: Number(usage.calls) || 0,
         perScanCap: Number(usage.perScanCap) || 0,

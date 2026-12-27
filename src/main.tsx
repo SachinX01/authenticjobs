@@ -38,7 +38,7 @@ import { Tracker } from "./pages/Tracker";
 import { Recovery, Feedback } from "./pages/Recovery";
 import { Lookup } from "./components/Lookup";
 import { FileInput } from "./components/FileInput";
-import { extractUrl, extractConfigured } from "./services/extractUrl";
+import { type Poster, extractUrl, extractConfigured } from "./services/extractUrl";
 import type { DocumentText } from "./domain/files";
 const nav = [
   [en.nav[0], ScanLine],
@@ -80,7 +80,7 @@ function App() {
   }, []);
   const [fileMode, setFileMode] = useState(false);
   const [extracting, setExtracting] = useState(false);
-  const [source, setSource] = useState<Omit<DocumentText, "text">>();
+  const [source, setSource] = useState<Omit<DocumentText, "text"> & { poster?: Poster; from?: string }>();
   const [page, setPage] = useState(route),
     [url, setUrl] = useState(false),
     [text, setText] = useState(""),
@@ -100,6 +100,7 @@ function App() {
       role: "",
       city: "",
       vacancyId: "",
+      recruiter: "",
     });
   const pending = useRef<AbortController | undefined>(undefined);
   // User corrections to the detected job details (Phase 15).
@@ -171,6 +172,8 @@ function App() {
       setCompany(extract(combined).Company[0] ?? "");
       setSource({
         kind: "url",
+        poster: res.poster,
+        from: res.url,
         notes: [
           "Fetched from " + (host(res.url) || res.url) + ". Review details carefully before scanning.",
           ...(res.filtered ? ["Trimmed unrelated posts, navigation chrome, and other users' comments."] : []),
@@ -447,11 +450,17 @@ function App() {
                         setScanned(text);
                         if (researchConfigured) {
                           const d = { ...extractDetails(text), ...overrides };
+                          // The poster applies only while the text is still the fetched post.
+                          const author = source?.from && text.startsWith(source.from) ? source.poster : undefined;
                           setFields({
                             employer: company.trim(),
                             role: d.role,
                             city: d.city,
                             vacancyId: d.vacancyId,
+                            // Prefill only a full name.
+                            recruiter:
+                              [...extract(text).Recruiter, author?.name ?? ""].find((n) => /^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u.test(n)) ?? "",
+                            posterProfile: author?.profile,
                           });
                           setConsented(false);
                           setConsenting(true);

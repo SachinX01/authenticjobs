@@ -2,6 +2,7 @@ import {
   checkIds,
   employerFacts,
   validateRequest,
+  type RelatedPost,
   type ResearchCheck,
   type ResearchResponse,
 } from "../src/domain/research.ts";
@@ -185,13 +186,14 @@ export function createHandler(
     if (!checked.ok) return finish(json(400, { error: checked.error }));
     const q = checked.value;
 
+    const calls = provider.callsFor?.(q) ?? provider.callsPerScan;
     // Cost controls apply before any outbound call.
     if (provider.paid && (!config.paidCallsEnabled || !config.monthlyCallCap))
       return finish(json(503, { error: "unavailable" }), { reason: "paid calls disabled" });
-    if (provider.callsPerScan > config.perScanCallCap)
+    if (calls > config.perScanCallCap)
       return finish(json(503, { error: "unavailable" }), { reason: "per-scan cap" });
     const month = monthUsage();
-    if (config.monthlyCallCap && month.calls + provider.callsPerScan > config.monthlyCallCap)
+    if (config.monthlyCallCap && month.calls + calls > config.monthlyCallCap)
       return finish(json(429, { error: "quota" }), { reason: "monthly cap" });
 
     const key = q.employer.toLowerCase();
@@ -207,7 +209,7 @@ export function createHandler(
         reason: incomplete ? "partial" : undefined,
         checks,
         usage: {
-          calls: tag === "cache" ? 0 : provider.callsPerScan,
+          calls: tag === "cache" ? 0 : calls,
           perScanCap: config.perScanCallCap,
           monthlyRemaining: config.monthlyCallCap
             ? Math.max(0, config.monthlyCallCap - month.calls)
@@ -220,7 +222,7 @@ export function createHandler(
       return finish(json(200, response), { source: tag, counts });
     };
 
-    if (fresh && !q.role && !q.vacancyId)
+    if (fresh && !q.role && !q.vacancyId && !q.recruiter && !q.posterProfile)
       return respond(
         checkIds.map(
           (id) =>
@@ -237,7 +239,7 @@ export function createHandler(
 
     const timeout = AbortSignal.timeout(config.providerTimeoutMs);
     const signal = AbortSignal.any([request.signal, timeout]);
-    month.calls += provider.callsPerScan;
+    month.calls += calls;
     try {
       const result = await provider.research(q, signal);
       const checks = Array.isArray(result)
@@ -253,7 +255,13 @@ export function createHandler(
       });
       if (cache.size > 1000) cache.delete(cache.keys().next().value!);
       persist();
-      return respond(checks, {}, "provider");
+      // Posts name people, so they are returned but never cached.
+      const posts: RelatedPost[] | undefined = Array.isArray(result)
+        ? undefined
+        : result.posts?.filter((p) => allowedLink(p.url, provider.hosts));
+      const found = Array.isArray(result) ? undefined : result.poster;
+      const poster = found && allowedLink(found.url, provider.hosts) ? found : undefined;
+      return respond(checks, { posts, poster }, "provider");
     } catch (error) {
       if (request.signal.aborted) return finish(new Response(null, { status: 499 }), { reason: "cancelled" });
       if (error instanceof QuotaError)

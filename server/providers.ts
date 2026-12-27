@@ -1,4 +1,6 @@
 import type {
+  RelatedPost,
+  PosterProfile,
   ResearchCheck,
   ResearchMode,
   ResearchRequest,
@@ -11,7 +13,7 @@ export class QuotaError extends Error {}
 // Live providers may add the employer domains they identified for one scan.
 export type ProviderResult =
   | ResearchCheck[]
-  | { checks: ResearchCheck[]; hosts: string[] };
+  | { checks: ResearchCheck[]; hosts: string[]; posts?: RelatedPost[]; poster?: PosterProfile };
 
 export interface Provider {
   id: string;
@@ -19,6 +21,8 @@ export interface Provider {
   paid: boolean;
   // Upper bound of outbound provider calls for one Deep Scan.
   callsPerScan: number;
+  // Calls for one request, when optional fields add searches.
+  callsFor?(q: ResearchRequest): number;
   // Only links on these hosts (or their subdomains) can reach the browser.
   hosts: string[];
   research(q: ResearchRequest, signal: AbortSignal): Promise<ProviderResult>;

@@ -56,6 +56,8 @@ export interface ResearchFields {
   role: string;
   city: string;
   vacancyId: string;
+  recruiter?: string;
+  posterProfile?: string;
 }
 
 // Builds the exact payload shown in the consent preview.
@@ -64,8 +66,9 @@ export function payload(fields: ResearchFields, requestId: string) {
     requestId,
     employer: cleanField(fields.employer),
   };
-  for (const key of ["role", "city", "vacancyId"] as const) {
-    const v = cleanField(fields[key]);
+  for (const key of ["role", "city", "vacancyId", "recruiter", "posterProfile"] as const) {
+    // A profile address may end in a hyphen, which tidying would remove.
+    const v = key === "posterProfile" ? (fields[key] ?? "").trim() : cleanField(fields[key] ?? "");
     if (v) body[key] = v;
   }
   return validateRequest(body);
