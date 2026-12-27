@@ -102,7 +102,7 @@ export function readPost(text: string) {
     " ",
   );
   const labelled = (labels: string) => {
-    const re = new RegExp("^(?:" + labels + ")\\s*(?:[:=]|\\s[-\u2013\u2014])\\s*(.+)$", "i");
+    const re = new RegExp("^(?:" + labels + ")\\s*(?:[:=]|[-\u2013\u2014](?=\\s)|\\s[-\u2013\u2014])\\s*(.+)$", "i");
     for (const l of lines) {
       const value = l.match(re)?.[1];
       if (value) return value;
@@ -133,8 +133,14 @@ export function readPost(text: string) {
 
   // Headline forms such as "Hiring | Role | Company" or "Role - Company".
   let headRole = "";
-  for (const line of lines.slice(0, 3)) {
-    if (!/\b(?:hiring|opening|vacancy)\b/i.test(line)) continue;
+  // Fetched pages put a title and the poster's name above the headline, so
+  // look for short "hiring" lines anywhere in the post.
+  const headlines = lines.filter(
+    (l) => l.length <= 150 && /\b(?:hiring|opening|vacancy)\b/i.test(l),
+  );
+  for (const line of headlines.slice(0, 3)) {
+    const announced = line.split("|")[0]!.match(/\bhiring\s*[:!]\s*(.+)$/i)?.[1]?.trim();
+    if (announced && isTitle(announced)) headRole ||= announced;
     const segments = line.split(/\s*\|\s*/).map((s) => s.trim());
     for (const segment of segments) {
       const dash = segment.match(/^(.+)\s[-\u2013\u2014]\s(.+)$/);
@@ -149,7 +155,8 @@ export function readPost(text: string) {
         company = pickCompany(dash[2]);
         headRole ||= dash[1]!;
       }
-      if (!headRole && isTitle(segment)) headRole = segment;
+      if (!headRole && isTitle(segment) && !/\b(?:opening|vacancy)\b/i.test(segment))
+        headRole = segment;
     }
     if (!company && segments.length >= 3)
       company = pickCompany(
@@ -385,7 +392,11 @@ export function scan(
     }
   }
   const links = url ? [text.trim()] : fields.URL;
-  const contacts = [...fields.Email, ...links];
+  // LinkedIn links show where a post was published, not who the employer is.
+  const contacts = [
+    ...fields.Email,
+    ...links.filter((v) => !/(?:^|\.)(?:linkedin\.com|lnkd\.in)$/.test(host(v))),
+  ];
   checks["Domain warning"] =
     contacts.length && employer ? "no issue observed" : "unknown";
   checks["Personal email"] = fields.Email.length

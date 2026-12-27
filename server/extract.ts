@@ -66,6 +66,10 @@ export function cleanExtractedPost(raw: string, url: string): { text: string; fi
 
   const text = kept
     .join("\n")
+    // Drop avatars, and keep only the words of LinkedIn and email links.
+    // Other links, such as application forms, stay visible for checking.
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\((?:mailto:|https?:\/\/(?:[\w-]+\.)?linkedin\.com\/)[^)]*\)/g, "$1")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return { text: text || raw.trim(), filtered };
