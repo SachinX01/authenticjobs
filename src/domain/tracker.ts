@@ -1,4 +1,4 @@
-import { corroborated } from "./policy";
+import { combinable, corroborated } from "./policy";
 import { decide } from "./decision";
 import type {
   Opportunity,
@@ -28,7 +28,8 @@ export const stages: Stage[] = [
   "closed",
 ];
 export const rule = (id: string) => rules.rules[id as keyof typeof rules.rules];
-export const severe = (id: string) => id === "fee" || id === "secret";
+export const severe = (id: string) =>
+  id === "fee" || id === "secret" || id === "task";
 export function clean(s: string) {
   return s
     .replace(
@@ -64,7 +65,7 @@ export function append(job: Opportunity, event: Partial<TimelineEntry>) {
   // Corroboration applies within one entry, never across unrelated scans.
   const lastResolution = next.entries.reduce(
     (last, e, i) =>
-      e.resolved && ["documents", "domain", "pressure"].includes(e.resolved)
+      e.resolved && combinable.includes(e.resolved)
         ? i
         : last,
     -1,

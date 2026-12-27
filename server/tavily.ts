@@ -3,7 +3,7 @@
 // itself. Tavily returns titles, URLs and snippets that are mapped to the
 // nine Deep Scan checks. RDAP is queried only for a confirmed employer domain.
 import type { ResearchCheck, ResearchRequest, ResearchSource } from "../src/domain/research.ts";
-import { classifyListings, citiesIn, type Board, type ListingHit } from "../src/domain/listings.ts";
+import { classifyListings, citiesIn, indiaBoards, type Board, type ListingHit } from "../src/domain/listings.ts";
 import { QuotaError, type Provider, type ProviderResult } from "./providers.ts";
 
 export interface Employer {
@@ -18,21 +18,19 @@ type Hit = ListingHit;
 const list = (s: string) => s.split(" ");
 export const knownHosts = {
   profiles: list("linkedin.com glassdoor.co.in glassdoor.com ambitionbox.com crunchbase.com zaubacorp.com tofler.in indeed.com in.indeed.com"),
-  boards: list("naukri.com linkedin.com indeed.com in.indeed.com foundit.in shine.com glassdoor.co.in instahyre.com apna.co cutshort.io wellfound.com internshala.com hirist.tech iimjobs.com"),
+  boards: [...indiaBoards.map(b => b.host), ...list("linkedin.com indeed.com in.indeed.com foundit.in shine.com glassdoor.co.in instahyre.com cutshort.io wellfound.com hirist.tech iimjobs.com")],
   ats: list("greenhouse.io lever.co myworkdayjobs.com smartrecruiters.com successfactors.com darwinbox.in zohorecruit.in zohorecruit.com keka.com freshteam.com ashbyhq.com"),
   news: list("economictimes.indiatimes.com timesofindia.indiatimes.com livemint.com business-standard.com moneycontrol.com thehindu.com hindustantimes.com ndtv.com indianexpress.com thehindubusinessline.com financialexpress.com inc42.com yourstory.com reuters.com cnbctv18.com news18.com"),
   gov: list("cybercrime.gov.in pib.gov.in mha.gov.in rbi.org.in"),
 };
 export const boards: Board[] = [
-  ["Naukri", "naukri.com"],
+  ...indiaBoards.map(b => [b.platform, b.host]),
   ["LinkedIn Jobs", "linkedin.com"],
   ["Indeed", "indeed.com"],
   ["Shine", "shine.com"],
   ["foundit", "foundit.in"],
   ["Glassdoor", "glassdoor.co.in"],
   ["Instahyre", "instahyre.com"],
-  ["apna", "apna.co"],
-  ["Internshala", "internshala.com"],
 ].map(([platform, host]) => ({ platform, host }));
 const allKnown = [...new Set(Object.values(knownHosts).flat())];
 export const within = (host: string, domains: string[]) =>

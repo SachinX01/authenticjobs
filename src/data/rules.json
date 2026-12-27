@@ -1,5 +1,5 @@
 ﻿{
-  "version": "1.5",
+  "version": "1.7",
   "limit": 30000,
   "rules": {
     "fee": [
@@ -46,6 +46,21 @@
       "Messaging-only contact",
       "The only contact route offered is a messaging app.",
       "Ask for an official email address or apply through the employer’s careers page."
+    ],
+    "impersonation": [
+      "Possible impersonation",
+      "The message presents itself as a large employer, but the contact is a personal mailbox or a look-alike domain. Large employers recruit through their own domain and careers portal.",
+      "Do not reply from this message. Apply or confirm only through the employer’s official careers page."
+    ],
+    "task": [
+      "Task-based earning scheme",
+      "Paid tasks such as liking videos or rating products, especially through Telegram, are a common scam that later asks for deposits.",
+      "Do not pay or deposit anything. Leave the group and report it at cybercrime.gov.in."
+    ],
+    "anonymous": [
+      "No identifiable employer",
+      "The post never names the hiring company, so the employer and vacancy cannot be checked.",
+      "Ask which company is hiring and confirm the role on that company’s own website."
     ],
     "conflict": [
       "Conflicting sources",

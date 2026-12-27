@@ -13,7 +13,11 @@ import {
   RotateCw,
   FlaskConical,
 } from "lucide-react";
-import { Official } from "../components/Official";
+import { Official, portal } from "../components/Official";
+import { VerdictCard } from "../components/VerdictCard";
+import { benchmarkSource } from "../domain/salary";
+import { indianBoard } from "../domain/listings";
+import { host as scanHost } from "../domain/scan";
 import {
   statusText,
   type Comparison,
@@ -213,6 +217,7 @@ function ComparisonCard({ c }: { c: Comparison }) {
         </div>
       </div>
       <small>{c.note}</small>
+      {c.benchmark && <a href={benchmarkSource} target="_blank" rel="noopener noreferrer">foundit Insights Tracker · October 2025 ↗</a>}
     </article>
   );
 }
@@ -493,6 +498,7 @@ function NextSteps({
 
 export function Report({
   report: r,
+  scanned,
   onRetry,
   onCancel,
   onPreview,
@@ -502,6 +508,7 @@ export function Report({
 }: {
   report: DeepScanReport;
   onRetry?: () => void;
+  scanned: string;
   onCancel?: () => void;
   onPreview?: () => void;
   onRecovery: (incidents?: number[]) => void;
@@ -514,6 +521,10 @@ export function Report({
   const unknowns = r.observations.filter((o) => o.kind === "unknown");
   const employerItems = research.items.filter((i) => i.id !== "listings");
   const listing = research.items.find((i) => i.id === "listings")!;
+  const platforms = [...new Set((r.scan.extractedSummary.URL ?? []).flatMap(url => {
+    const board = indianBoard(scanHost(url));
+    return board ? [board.platform] : [];
+  }))];
   return (
     <div className="report">
       <section className="decision" aria-labelledby="concern">
@@ -523,6 +534,7 @@ export function Report({
         <div role="status">
           <h1 id="concern">{r.concern}</h1>
         </div>
+        <VerdictCard key={r.id} report={r} scanned={scanned} />
         {r.scan.extractedSummary.Hostname && (
           <strong>Hostname · {r.scan.extractedSummary.Hostname}</strong>
         )}
@@ -530,6 +542,13 @@ export function Report({
           <strong>Strongest reason · </strong>
           {r.strongest}
         </p>
+        {r.scan.context && r.scan.context.kind !== "general" && (
+          <p>
+            <strong>Read as · </strong>
+            {r.scan.context.label}{" "}
+            <small>{r.scan.context.normal}</small>
+          </p>
+        )}
         <div className="coverage">
           <progress
             max={r.coverage.applicable}
@@ -573,10 +592,14 @@ export function Report({
           <strong>Next action · </strong>
           {r.nextAction}
         </p>
+        {!!platforms.length && <p><strong>{platforms.join(", ")} link detected. </strong>
+          Check the job ID and recruiter in the platform’s own app. A matching domain alone cannot verify the vacancy.
+        </p>}
         <button className="help" onClick={() => onRecovery()}>
           <LifeBuoy size={18} aria-hidden="true" />
           Already applied? Get recovery help
         </button>
+        <p>Lost money in India? Contact your bank immediately, <a href="tel:1930">call 1930</a> and report at <Official href={portal}>cybercrime.gov.in</Official>.</p>
         {research.state === "pending" ? (
           <div className="research pending" role="status">
             <p>

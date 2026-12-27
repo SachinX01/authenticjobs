@@ -18,7 +18,7 @@ it("retains serious findings and deduplicates repeat scans", () => {
     "Your job interview is scheduled for Tuesday at our office.",
   ])
     job = attach(job, "", "", "offer", scan(text), []);
-  expect(openRules(job)).toEqual(["fee", "domain"]);
+  expect(openRules(job)).toEqual(["fee", "impersonation"]);
   expect(job.entries[2].repeated).toContain("fee");
   expect(job.currentConcern).toBe("High concern");
   expect(JSON.stringify(job)).not.toContain("private@");

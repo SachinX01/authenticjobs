@@ -571,6 +571,51 @@ details small {
 }
 
 /* Deep Scan report */
+.verdict summary svg {
+  vertical-align: middle;
+  margin: 0 5px;
+}
+.verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 24px;
+}
+.verdict-preview {
+  background: #102e43;
+  color: white;
+  padding: 18px;
+  border-radius: 14px;
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 1.55;
+  user-select: all;
+}
+.verdict-preview::first-line {
+  color: #81e7ce;
+  font-weight: 800;
+  line-height: 2;
+}
+.verdict-tools, .verdict-tools a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.verdict-tools, .verdict .primary {
+  margin: 12px 0;
+}
+.verdict-tools a {
+  background: #09644c;
+  color: white;
+  font-weight: 750;
+  font-size: 15px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.verdict-tools a:hover {
+  text-decoration: underline;
+}
 :root {
   color-scheme: light dark;
   --good: #0b6b3a;

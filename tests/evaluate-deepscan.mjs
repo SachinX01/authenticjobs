@@ -79,7 +79,8 @@ try {
       g.falseAlarms++;
     }
     const rules = new Set(r.observations.filter((o) => o.kind === "concern" || o.kind === "conflict").map((o) => o.ruleId));
-    // One address is one grouped contact finding, recorded as personal or domain.
+    // One address is one grouped contact finding, recorded as personal,
+    // domain or impersonation depending on the posting context.
     const contact = r.observations.some((o) => o.section === "contact" && o.kind === "concern");
     const missed = (c.expectRules ?? []).filter((x) => !rules.has(x) && !((x === "personal" || x === "domain") && contact));
     if (missed.length) mismatches.push(c.id + " missed rules " + missed.join(","));
