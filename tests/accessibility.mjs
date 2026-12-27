@@ -43,7 +43,8 @@ try {
   await activate("Review & scan");
   await check("review");
   await activate("Run Deep Scan");
-  await page.getByRole("heading", { name: "High concern" }).waitFor();
+  await page.getByRole("heading", { name: "Stop. Do not pay or share anything" }).waitFor();
+  await page.getByText("More posts and full details", { exact: true }).click();
   assert.match(
     await page.locator("main").ariaSnapshot(),
     /Manual contact lookup/,

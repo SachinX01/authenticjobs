@@ -41,6 +41,7 @@ try {
       await page.locator("textarea").fill(text);
       await click("Review & scan");
       await click("Run Deep Scan");
+      await page.getByText("More posts and full details", { exact: true }).click();
       await see("Manual contact lookup");
       await fit();
     };
