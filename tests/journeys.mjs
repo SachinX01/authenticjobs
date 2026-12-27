@@ -60,9 +60,10 @@ try {
     await click("Copy selected value");
     await see(/Clipboard unavailable/);
     assert.equal(
-      await page.locator('a[href="https://cybercrime.gov.in/"]').count(),
+      await page.locator('.fulldetails a[href="https://cybercrime.gov.in/"]').count(),
       1,
     );
+    assert.equal(await page.locator('.act a[href="https://cybercrime.gov.in/"]').count(), 1);
     await see(/wipro.com .match./);
     await page
       .locator("select[name=outcome]")

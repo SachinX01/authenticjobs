@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { incidents, plan, sources } from "../domain/recovery";
-import { Official, portal, report } from "../components/Official";
+import { Official, portal } from "../components/Official";
 import { download } from "../services/jobs";
 // `initial` preselects incidents the user reported in the Deep Scan report.
 export function Recovery({ initial = [] }: { initial?: number[] }) {
@@ -12,6 +12,7 @@ export function Recovery({ initial = [] }: { initial?: number[] }) {
   return (
     <div className="recovery">
       <h1>Recovery & reporting</h1>
+      <p>Choose what happened to get a step-by-step plan. You can save a copy for your records.</p>
       {!selected.length && (
         <p className="urgent">
           Already paid? Contact your bank or payment provider and call <a href="tel:1930">1930</a>
@@ -60,8 +61,6 @@ export function Recovery({ initial = [] }: { initial?: number[] }) {
       )}
       <p>
         <a href="tel:1930">Call 1930</a> · <Official href={portal}>National Cyber Crime Reporting Portal</Official>
-        {" · "}
-        <Official href={report}>Report a suspect</Official>
       </p>
       <p>
         User-prepared record only. No report has been submitted by AuthenticateJobs.

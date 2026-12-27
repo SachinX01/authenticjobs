@@ -39,7 +39,7 @@ try {
     await button.focus();
     await page.keyboard.press("Enter");
   };
-  await activate("Try a synthetic example");
+  await activate("Try an example");
   await activate("Review & scan");
   await check("review");
   await activate("Run Deep Scan");

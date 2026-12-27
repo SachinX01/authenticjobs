@@ -28,6 +28,13 @@ try {
         ),
       );
     await page.locator("textarea").waitFor();
+    await page.emulateMedia({ colorScheme: "dark" });
+    for (const selector of ["body", "header", ".scanner-art .panel", ".entry"]) {
+      assert.equal(
+        await page.locator(selector).evaluate(el => getComputedStyle(el).backgroundColor),
+        selector === "body" ? "rgb(250, 248, 242)" : "rgb(255, 255, 255)",
+      );
+    }
     await page.evaluate(() => document.fonts.ready);
     await check();
     if (process.env.SHOTS)
@@ -35,7 +42,7 @@ try {
         path: "dist/home" + width + ".png",
         fullPage: true,
       });
-    await click("Try a synthetic example");
+    await click("Try an example");
     await click("Review & scan");
     await click("Run Deep Scan");
     await page.getByText("High concern", { exact: true }).waitFor();
