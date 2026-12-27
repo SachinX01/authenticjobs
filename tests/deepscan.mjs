@@ -113,16 +113,8 @@ try {
     await page.getByRole("heading", { name: "Review your input" }).waitFor();
     assert.deepEqual(api, []);
 
-    // Continue without research: local report marked incomplete, nothing sent.
-    await click("Run Deep Scan");
-    await click("Continue without public research");
-    await see("Deep Scan incomplete");
-    await see("You chose not to send research fields.");
-    assert.equal(await page.getByRole("button", { name: "Retry research" }).count(), 0);
-    assert.deepEqual(api, []);
-
     // Preview again, send and receive simulated research.
-    await click("Preview research fields");
+    await click("Run Deep Scan");
     await click("Send and run Deep Scan");
     await see("Public research in progress.");
     await see(/Research results come from fictional fixtures/);

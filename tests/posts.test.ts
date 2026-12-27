@@ -1,3 +1,4 @@
+import { readPost } from "../src/domain/scan";
 import { describe, expect, it } from "vitest";
 import { extractDetails } from "../src/domain/report";
 import { extract } from "../src/domain/scan";
@@ -96,4 +97,11 @@ describe("reading fields from varied job posts", () => {
   it("leaves fields blank when nothing clearly matches", () => {
     expect(read("About the job\nWe want curious people to help us grow.")).toMatchObject({ company: "", role: "" });
   });
+});
+
+it("reads a registered company name written on its own line", () => {
+  const post = "WE ARE HIRING | SALES EXECUTIVES\n\nRITHVIKA GOLD PVT LTD\n\nPosition: Sales Executive\nLocation: Master Canteen, Bhubaneswar";
+  expect(readPost(post).company).toBe("RITHVIKA GOLD PVT LTD");
+  expect(readPost("Hiring: Analyst\nSri Lakshmi Venkateswara Agro Food Products and Trading Private Limited\nPune").company)
+    .toBe("Sri Lakshmi Venkateswara Agro Food Products and Trading Private Limited");
 });

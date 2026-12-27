@@ -23,7 +23,7 @@ export function readConfig(env: Env): ResearchConfig {
     provider: env.RESEARCH_PROVIDER || "simulated",
     // Paid calls stay off until a provider, budget and cap are approved.
     paidCallsEnabled: env.RESEARCH_PAID_CALLS === "enabled",
-    perScanCallCap: number(env.RESEARCH_PER_SCAN_CALLS, 6, 20),
+    perScanCallCap: number(env.RESEARCH_PER_SCAN_CALLS, 7, 20),
     monthlyCallCap: number(env.RESEARCH_MONTHLY_CALLS, 0, 100000),
     rateLimitPerMinute: number(env.RESEARCH_RATE_PER_MINUTE, 10, 120),
     providerTimeoutMs: number(env.RESEARCH_TIMEOUT_MS, 8000, 30000),

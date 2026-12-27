@@ -11,6 +11,7 @@ import {
   type ListingGroup,
   type RelatedPost,
   type PosterProfile,
+  type CompanyRating,
   type ResearchCheck,
   type ResearchCheckId,
   type ResearchMode,
@@ -114,6 +115,7 @@ export interface DeepScanReport {
     missing: string[];
     posts?: RelatedPost[];
     poster?: PosterProfile;
+    ratings?: CompanyRating[];
   };
   incomplete: boolean;
   urgent: Observation[];
@@ -673,7 +675,7 @@ export function buildReport(
     nextAction,
     coverage,
     evidence,
-    research: { state: research.state, reason, mode, items, missing, posts: mode === "live" ? response?.posts : undefined, poster: mode === "live" ? response?.poster : undefined },
+    research: { state: research.state, reason, mode, items, missing, posts: mode === "live" ? response?.posts : undefined, poster: mode === "live" ? response?.poster : undefined, ratings: mode === "live" ? response?.ratings : undefined },
     incomplete,
     urgent,
     questions,

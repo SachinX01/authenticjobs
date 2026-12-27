@@ -3,6 +3,7 @@
 // itself. Tavily returns titles, URLs and snippets that are mapped to the
 // nine Deep Scan checks. RDAP is queried only for a confirmed employer domain.
 import type { PosterProfile, RelatedPost, ResearchCheck, ResearchRequest, ResearchSource } from "../src/domain/research.ts";
+import { readRatings } from "./ratings.ts";
 import { coreName } from "../src/domain/poster.ts";
 import { classifyListings, citiesIn, indiaBoards, type Board, type ListingHit } from "../src/domain/listings.ts";
 import { QuotaError, type Provider, type ProviderResult } from "./providers.ts";
@@ -238,8 +239,8 @@ export function tavilyProvider(
     mode: "live",
     // Free credits today, but the account can bill. Cost controls apply.
     paid: true,
-    callsPerScan: 4,
-    callsFor: (q) => 4 + (searchable(q.recruiter) ? 1 : 0) + (q.posterProfile ? 1 : 0),
+    callsPerScan: 5,
+    callsFor: (q) => 5 + (searchable(q.recruiter) ? 1 : 0) + (q.posterProfile ? 1 : 0),
     hosts: allKnown,
     async research(q: ResearchRequest, signal: AbortSignal): Promise<ProviderResult> {
       const at = new Date().toISOString();
@@ -267,6 +268,8 @@ export function tavilyProvider(
         postSearch(quoted + " is hiring job opening post"),
         recruiter ? postSearch('"' + recruiter + '" ' + quoted + " hiring post") : Promise.resolve([] as Hit[]),
       ]);
+      const ratingRun = search(apiKey, { query: quoted + " employee reviews rating", include_domains: ["ambitionbox.com", "glassdoor.co.in", "glassdoor.com"], max_results: 10 }, signal, fetcher)
+        .catch(() => []);
       const posterRun = q.posterProfile
         ? poster(apiKey, q.posterProfile, names, signal, fetcher)
         : Promise.resolve(undefined);
@@ -447,7 +450,8 @@ export function tavilyProvider(
       // Ambiguous candidates stay linkable so the user can compare them.
       const author = await posterRun;
       if (signal.aborted) throw signal.reason;
-      return { checks, posts, poster: author, hosts: [...officialHosts, ...(ambiguous ? candidates : [])] };
+      const ratings = readRatings(await ratingRun, names);
+      return { checks, posts, poster: author, ratings, hosts: [...officialHosts, ...(ambiguous ? candidates : [])] };
     },
   };
 }

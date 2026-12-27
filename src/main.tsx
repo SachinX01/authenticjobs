@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   ShieldCheck,
   ScanLine,
-  Building2,
   WalletCards,
   LockKeyhole,
   MessageSquareText,
@@ -23,7 +22,7 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import "./design.css";
 import { en } from "./i18n/en";
-import { Directory, Quick, Entities } from "./pages/Tools";
+import { Quick, Entities } from "./pages/Tools";
 import { Report, Consent, DetailsForm } from "./pages/Report";
 import { CommunityCard } from "./components/CommunityCard";
 import { Moderation } from "./pages/Moderation";
@@ -49,12 +48,13 @@ const localDemo = !!document.querySelector('meta[name="aj-live"]');
 const LiveScanner = lazy(() => import("./pages/WhatsAppLive"));
 const nav = [
   [en.nav[0], ScanLine],
-  [en.nav[1], Building2],
-  [en.nav[2], WalletCards],
-  [en.nav[3], LockKeyhole],
-  [en.nav[4], BriefcaseBusiness],
-  [en.nav[5], LifeBuoy],
+  [en.nav[1], WalletCards],
+  [en.nav[2], LockKeyhole],
+  [en.nav[3], BriefcaseBusiness],
+  [en.nav[4], LifeBuoy],
 ] as const;
+// The page each navigation button opens.
+const navPages = [0, 2, 3, 6, 7];
 const paths = [
   "scanner",
   "employers",
@@ -91,7 +91,7 @@ function HowItWorks() {
 }
 const route = () => {
   const i = paths.indexOf(location.hash.slice(1));
-  return [1, 2, 3, 6, 7, 8, 9].includes(i) ? i : 0;
+  return [2, 3, 6, 7, 8, 9].includes(i) ? i : 0;
 };
 function App() {
   const [tasks, record] = useState<VerificationTask[]>([]);
@@ -249,11 +249,11 @@ function App() {
               <button
                 key={name}
                 aria-current={
-                  ([4, 5].includes(page) ? 0 : page) === (i > 3 ? i + 2 : i)
+                  ([4, 5].includes(page) ? 0 : page) === navPages[i]
                     ? "page"
                     : undefined
                 }
-                onClick={() => go(i > 3 ? i + 2 : i)}
+                onClick={() => go(navPages[i]!)}
               >
                 <Icon size={18} />
                 {name}
@@ -319,11 +319,6 @@ function App() {
               send={() => {
                 setConsented(true);
                 start();
-                go(5);
-              }}
-              skip={() => {
-                stop();
-                setResearch({ state: "incomplete", reason: "declined" });
                 go(5);
               }}
               decline={() => {
@@ -523,7 +518,6 @@ function App() {
               )}
             </>
           )}
-          {page === 1 && <Directory initial={company} />}
           {page === 2 && <Quick />}
           {page === 8 && <CommunityCard />}
           {page === 9 && <Moderation />}
@@ -634,16 +628,15 @@ function App() {
           <>
             <h2 className="more">More safety tools</h2>
             <div className="cards">
-              {[Building2, WalletCards, BriefcaseBusiness, LifeBuoy, ShieldCheck].map(
+              {[WalletCards, BriefcaseBusiness, LifeBuoy, ShieldCheck].map(
                 (Icon, i) => (
-                  <button key={i} onClick={() => go([1, 2, 6, 7, 8][i])}>
+                  <button key={i} onClick={() => go([2, 6, 7, 8][i]!)}>
                     <i>
                       <Icon />
                     </i>
                     <div>
                       {
                         [
-                          "Verify an employer",
                           "Before you pay or share",
                           "Job tracker",
                           "Recovery & reporting",
@@ -653,7 +646,6 @@ function App() {
                       <small>
                         {
                           [
-                            "Find official recruitment guidance",
                             "Check a payment or document request",
                             "Review a job’s history and warnings",
                             "Get help after a suspicious request",
