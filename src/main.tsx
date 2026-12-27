@@ -533,17 +533,23 @@ function App() {
                     }
                   : undefined
               }
+              lookup={
+                <Lookup
+                  result={result}
+                  tasks={tasks}
+                  record={(t) =>
+                    record([...tasks.filter((x) => x.action !== t.action), t])
+                  }
+                />
+              }
               actions={
                 <>
-                  <h3>Keep track</h3>
-                  <div className="shortcuts">
                     <button
                       className="primary"
                       onClick={() => setSaving(!saving)}
                     >
                       {saving ? "Cancel save" : "Save to tracker"}
                     </button>
-                  </div>
                   {saving && (
                     <Tracker
                       result={report ? trackerResult(report) : result}
@@ -556,13 +562,6 @@ function App() {
                       scan={() => reset()}
                     />
                   )}
-                  <Lookup
-                    result={result}
-                    tasks={tasks}
-                    record={(t) =>
-                      record([...tasks.filter((x) => x.action !== t.action), t])
-                    }
-                  />
                   <button className="primary" onClick={() => reset()}>
                     Start a new scan
                   </button>

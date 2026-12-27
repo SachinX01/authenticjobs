@@ -86,6 +86,7 @@ try {
         process.exitCode = 1;
       }
     };
+    const expand = () => page.getByText("More posts and full details", { exact: true }).click();
     const begin = async (text) => {
       await page.goto(origin + "/#scanner");
       await page.locator("textarea").fill(text);
@@ -132,6 +133,7 @@ try {
     assert.equal(sent.city, "Mumbai");
     assert.doesNotMatch(api[0], /@|9876543210|gmail|Apply/);
     assert.equal(await page.locator("h1").count(), 1);
+    await expand();
     await see("Personal mailbox");
     // Report sections mask contact details. Only the manual lookup shows them.
     for (let i = 0; i < 4; i++)
@@ -139,7 +141,7 @@ try {
         await page.locator("details.card").nth(i).innerText(),
         /recruiter\.nw@|9876543210/,
       );
-    assert.match(await page.locator(".decision").innerText(), /\d+ of \d+ applicable checks completed/);
+    assert.match(await page.locator(".scoring").innerText(), /\d+ of \d+ applicable checks completed/);
     await fit();
     await axe("report");
     if (process.env.SHOTS)
@@ -193,6 +195,7 @@ try {
     await page.getByLabel(/^City/).first().fill("Mumbai");
     await click("Send and run Deep Scan");
     await page.locator(".research.pending").waitFor({ state: "detached" });
+    await expand();
     await see("One underlying listing across 3 copies");
     assert.equal(await page.locator(".listing").count(), 1);
     // The review edit (Pune) is compared with offices and listings separately:
