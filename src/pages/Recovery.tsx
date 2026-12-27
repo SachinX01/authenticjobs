@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { incidents, plan } from "../domain/recovery";
+import { incidents, plan, sources } from "../domain/recovery";
 import { Official, portal, report } from "../components/Official";
 import { download } from "../services/jobs";
-export function Recovery() {
-  const [selected, choose] = useState<number[]>([]),
+// `initial` preselects incidents the user reported in the Deep Scan report.
+export function Recovery({ initial = [] }: { initial?: number[] }) {
+  const [selected, choose] = useState<number[]>(initial),
     [date, setDate] = useState(""),
     [note, setNote] = useState(""),
     [ref, setRef] = useState("");
@@ -50,6 +51,13 @@ export function Recovery() {
           </>
         )}
       </div>
+      {selected.includes(1) && (
+        <p>
+          <Official href={sources.uidai}>myAadhaar (UIDAI)</Official>
+          {" · "}
+          <Official href={sources.rbiCredit}>RBI: free annual credit report</Official>
+        </p>
+      )}
       <p>
         <Official href={portal}>National Cyber Crime Reporting Portal</Official>
         {" · "}

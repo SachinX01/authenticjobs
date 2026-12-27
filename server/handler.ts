@@ -100,8 +100,12 @@ export function createHandler(
         sources.length < c.sources.length &&
         !sources.length &&
         (c.status === "matched" || c.status === "conflicting");
+      const groups = c.groups
+        ?.map((g) => ({ ...g, copies: g.copies.filter((x) => allowedLink(x.url, hosts)) }))
+        .filter((g) => g.copies.length);
       out.push({
         ...c,
+        groups,
         status: dropped ? "unavailable" : c.status,
         summary: dropped
           ? "A source outside the approved list was removed."
@@ -126,6 +130,20 @@ export function createHandler(
       return res;
     };
     const url = new URL(request.url);
+    // Monitoring: configuration and usage only. No submitted fields.
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      const m = monthUsage();
+      return json(200, {
+        status: "ok",
+        provider: provider.id,
+        mode: provider.mode,
+        paidCalls: config.paidCallsEnabled,
+        monthlyCap: config.monthlyCallCap || null,
+        monthlyUsed: m.calls,
+        cacheEntries: cache.size,
+        ready: !provider.paid || (config.paidCallsEnabled && !!config.monthlyCallCap && provider.callsPerScan > 0),
+      });
+    }
     if (url.pathname !== "/api/research") return finish(json(404, { error: "not found" }));
     if (request.method !== "POST")
       return finish(json(405, { error: "method" }, { allow: "POST" }));

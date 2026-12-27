@@ -174,6 +174,44 @@ try {
     assert.equal(api.length, before);
     await context.setOffline(false);
 
+    // Phase 12: similar directory names need confirmation before sending.
+    await begin("Company: Tata\nInterview for the analyst role in Pune next week.");
+    await page.getByRole("group", { name: "Which employer do you mean?" }).waitFor();
+    assert(await page.getByRole("button", { name: "Send and run Deep Scan" }).isDisabled());
+    // Choosing resolves the name, so the choice list disappears.
+    await page.getByLabel("Tata Steel").click();
+    assert.equal(await page.getByRole("group", { name: "Which employer do you mean?" }).count(), 0);
+    assert.match(await page.getByLabel("Request preview").innerText(), /Tata Steel/);
+    assert(!(await page.getByRole("button", { name: "Send and run Deep Scan" }).isDisabled()));
+
+    // Phases 13, 15 and 16: grouped listings, edited details and the summary.
+    await page.goto(origin + "/#scanner");
+    await page.locator("textarea").fill(sample);
+    await click("Review & scan");
+    await page.getByLabel("City", { exact: true }).fill("Pune");
+    await click("Run Deep Scan");
+    await page.getByLabel(/^City/).first().fill("Mumbai");
+    await click("Send and run Deep Scan");
+    await page.locator(".research.pending").waitFor({ state: "detached" });
+    await see("One underlying listing across 3 copies");
+    assert.equal(await page.locator(".listing").count(), 1);
+    // The review edit (Pune) is compared with offices and listings separately:
+    // Pune is one of two offices, while the listing is in Mumbai.
+    assert.match(await page.locator("article.compare", { hasText: "Location vs employer offices" }).innerText(), /Match/);
+    assert.match(await page.locator("article.compare", { hasText: "Location vs vacancy listings" }).innerText(), /Different/);
+    assert.match(await page.locator(".summary").innerText(), /^Summary\n/);
+    assert.match(await page.locator(".summary").innerText(), /No AI was used/);
+    await fit();
+    await axe("report-phases");
+
+    // Phase 18: reporting a payment puts recovery first and preselects it.
+    await page.getByLabel("I already paid").check();
+    assert.match(await page.locator(".ranked li").first().innerText(), /Act on the payment now/);
+    await click("Open recovery plan");
+    assert(await page.getByLabel("Paid money").isChecked());
+    assert.match(await page.locator(".recovery ol").innerText(), /bank or payment provider[\s\S]*1930[\s\S]*Stop replying/);
+    await click("Back");
+
     // Keyboard reaches recovery help from the decision section.
     const help = page.getByRole("button", { name: "Already applied? Get recovery help" });
     await help.focus();

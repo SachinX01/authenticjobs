@@ -1,4 +1,5 @@
 ﻿import { corroborated } from "./policy";
+import { decide } from "./decision";
 import catalog from "../data/rules.json";
 import { directory, names } from "../services/directory";
 import type { Finding, ScanResult, Status } from "./types";
@@ -305,13 +306,11 @@ export function scan(
       (s) => s === "concern" || s === "no issue observed",
     ).length,
     applicableChecks: statuses.filter((s) => s !== "not applicable").length,
-    concernLevel:
-      combined || findings.some((f) => f.severity !== "moderate")
-        ? "High concern"
-        : findings.length
-          ? "Caution"
-          : sufficient
-            ? "No major warning signs detected"
-            : "Insufficient information",
+    concernLevel: decide({
+      severities: findings.map((f) => f.severity),
+      ruleIds: findings.map((f) => f.ruleId),
+      conflicts: 0,
+      sufficient,
+    }),
   };
 }

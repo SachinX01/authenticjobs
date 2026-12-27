@@ -80,6 +80,14 @@ export interface TimelineEntry {
   findingsSummary: string[];
   verificationTasks: VerificationTask[];
   optionalRedactedNote?: string;
+  // Redacted Deep Scan summary. Counts and labels only, no research text.
+  deepScan?: DeepScanSummary;
+}
+export interface DeepScanSummary {
+  coverage: string;
+  evidence: string;
+  research: string;
+  policy: string;
 }
 export interface VerificationTask {
   id: string;

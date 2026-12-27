@@ -20,7 +20,9 @@
     "test:journeys": "node tests/journeys.mjs",
     "test:accessibility": "node tests/accessibility.mjs",
     "test:preview": "node tests/preview.mjs",
-    "evaluate": "node tests/evaluate.mjs"
+    "evaluate": "node tests/evaluate.mjs",
+    "evaluate:deepscan": "node tests/evaluate-deepscan.mjs",
+    "measure": "node tests/measure.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "6.0.0",

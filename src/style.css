@@ -972,3 +972,128 @@ button:disabled {
     box-shadow: 0 0 0 4px #13312e;
   }
 }
+
+/* Phases 12–17 report sections */
+.summary {
+  border-left: 3px solid #00897b;
+  padding-left: 14px;
+  margin: 14px 0;
+}
+.summary p {
+  color: inherit;
+  margin: 6px 0;
+}
+.summary sup a {
+  font-size: 11px;
+  margin-left: 2px;
+}
+.cites {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+.cites li {
+  margin: 6px 0;
+}
+.facts dl,
+.dims dl {
+  margin: 6px 0;
+}
+.facts dl div,
+.dims dl div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt,
+.dims dt {
+  font-weight: 800;
+}
+.facts dd,
+.dims dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.dims {
+  background: none;
+  padding: 0;
+  margin: 4px 0 10px;
+}
+.dims summary {
+  font-size: 14px;
+}
+.listing {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+.listing p {
+  margin: 4px 0;
+  color: inherit;
+}
+.scope {
+  display: block;
+  margin-top: 6px;
+  font-style: italic;
+}
+.contacts p {
+  margin: 6px 0;
+}
+.jobdetails .grid label,
+.choose label {
+  margin: 8px 0;
+}
+.choose {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+.choose input[type="radio"] {
+  accent-color: #007469;
+}
+
+/* Phase 18 ranked next steps and stale checks */
+.nextsteps fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 10px 0;
+}
+.nextsteps .flags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.nextsteps .flags label,
+.nextsteps fieldset > label {
+  margin: 6px 0;
+}
+.ranked {
+  padding-left: 22px;
+}
+.ranked li {
+  margin: 12px 0;
+}
+.ranked li p {
+  margin: 2px 0 6px;
+}
+.ranked .act-recovery strong {
+  color: var(--bad);
+}
+.ranked button {
+  border: 1px solid var(--line);
+}
+.stale {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-radius: 10px;
+  padding: 10px;
+}
+.stale button {
+  border: 1px solid currentColor;
+  margin-top: 6px;
+}
+@media (max-width: 760px) {
+  .nextsteps .flags {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

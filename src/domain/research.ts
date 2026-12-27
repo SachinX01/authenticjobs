@@ -43,6 +43,24 @@ export interface ResearchSource {
   publisher: string;
   checkedAt: string;
 }
+// One underlying vacancy. Syndicated copies on several platforms are grouped.
+export type ListingMatch = "exact" | "partial" | "expired" | "conflicting";
+export interface ListingCopy {
+  platform: string;
+  url: string;
+  title: string;
+  publishedAt?: string;
+  // True only with publisher evidence: the employer's own site or ATS.
+  official: boolean;
+}
+export interface ListingGroup {
+  match: ListingMatch;
+  title: string;
+  city?: string;
+  matched: string[];
+  differences: string[];
+  copies: ListingCopy[];
+}
 export interface ResearchCheck {
   id: ResearchCheckId;
   status: ResearchStatus;
@@ -51,6 +69,10 @@ export interface ResearchCheck {
   values?: string[];
   checkedAt?: string;
   expiresAt?: string;
+  // What was searched and its limits, for example "Tavily web search, India".
+  scope?: string;
+  groups?: ListingGroup[];
+  boards?: { platform: string; found: boolean }[];
 }
 export type ResearchMode = "simulated" | "live";
 export interface ResearchResponse {
@@ -150,6 +172,11 @@ export function safeLink(url: string, hosts: string[]) {
 
 const text = (v: unknown, max: number) =>
   typeof v === "string" ? v.slice(0, max) : undefined;
+const strings = (v: unknown, n: number, max: number) =>
+  Array.isArray(v)
+    ? v.slice(0, n).flatMap((x) => (typeof x === "string" ? [x.slice(0, max)] : []))
+    : [];
+const matches: ListingMatch[] = ["exact", "partial", "expired", "conflicting"];
 
 // Validates untrusted JSON from the research endpoint.
 export function validateResponse(
@@ -196,6 +223,48 @@ export function validateResponse(
         : undefined,
       checkedAt: text(item.checkedAt, 30),
       expiresAt: text(item.expiresAt, 30),
+      scope: text(item.scope, 200),
+      groups: Array.isArray(item.groups)
+        ? item.groups.slice(0, 10).flatMap((g: Partial<ListingGroup>) => {
+            if (!g || !matches.includes(g.match as ListingMatch)) return [];
+            const copies = (Array.isArray(g.copies) ? g.copies : [])
+              .slice(0, 10)
+              .flatMap((c: Partial<ListingCopy>) =>
+                c && typeof c.url === "string"
+                  ? [
+                      {
+                        platform: text(c.platform, 60) ?? "",
+                        url: c.url.slice(0, 300),
+                        title: text(c.title, 160) ?? "",
+                        publishedAt: text(c.publishedAt, 40),
+                        official: c.official === true,
+                      },
+                    ]
+                  : [],
+              );
+            return copies.length
+              ? [
+                  {
+                    match: g.match as ListingMatch,
+                    title: text(g.title, 160) ?? "",
+                    city: text(g.city, 60),
+                    matched: strings(g.matched, 8, 40),
+                    differences: strings(g.differences, 8, 120),
+                    copies,
+                  },
+                ]
+              : [];
+          })
+        : undefined,
+      boards: Array.isArray(item.boards)
+        ? item.boards
+            .slice(0, 20)
+            .flatMap((b: { platform?: unknown; found?: unknown }) =>
+              b && typeof b.platform === "string"
+                ? [{ platform: b.platform.slice(0, 60), found: b.found === true }]
+                : [],
+            )
+        : undefined,
     });
   }
   const usage = (r.usage ?? {}) as Partial<ResearchResponse["usage"]>;

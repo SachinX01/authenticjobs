@@ -1,0 +1,92 @@
+{
+  "note": "Synthetic Deep Scan development cases written during implementation. Labels are by the developer, not independent reviewers. Research fixtures imitate live responses. Use for regression only.",
+  "cases": [
+    {
+      "id": "D01", "category": "impersonation", "expected": "high", "research": "complete",
+      "text": "Company: Infosys\nCongratulations on your offer. Pay a refundable onboarding deposit of Rs. 5000 today. Reply to infosys.hr.desk@gmail.com",
+      "checks": { "website": ["matched", ["https://www.infosys.com/"]], "careers": ["matched", ["https://www.infosys.com/careers/"]], "alerts": ["matched", ["https://www.infosys.com/careers/apply/recruitment-fraud-alert.html"], ["notice"]], "contact": ["matched", ["https://www.infosys.com/careers/"], ["infosys.com"]] },
+      "expectRules": ["fee", "personal"]
+    },
+    {
+      "id": "D02", "category": "ordinary", "expected": "clear", "research": "complete",
+      "text": "Company: Infosys\nYour interview for the analyst role is on Friday at our Pune office. Contact hr@infosys.com",
+      "checks": { "website": ["matched", ["https://www.infosys.com/"]], "careers": ["matched", ["https://www.infosys.com/careers/"]], "profiles": ["matched", ["https://in.linkedin.com/company/infosys"]], "contact": ["matched", ["https://www.infosys.com/careers/"], ["infosys.com"]] }
+    },
+    {
+      "id": "D03", "category": "contact", "expected": "caution", "research": "complete",
+      "text": "Company: Northwind Talent Solutions\nWe are hiring a Sales Executive in Noida. Message us on WhatsApp to continue.",
+      "checks": {},
+      "expectRules": ["messaging"]
+    },
+    {
+      "id": "D04", "category": "credentials", "expected": "high", "research": "complete",
+      "text": "Company: TCS\nYour job offer is ready. Share the OTP sent to your mobile to confirm joining.",
+      "checks": { "website": ["matched", ["https://www.tcs.com/"]], "careers": ["matched", ["https://www.tcs.com/careers/india"]], "press": ["matched", ["https://economictimes.indiatimes.com/tcs-hiring"]] },
+      "expectRules": ["secret"]
+    },
+    {
+      "id": "D05", "category": "interrupted", "expected": "high", "research": "interrupted",
+      "text": "Company: Wipro\nPay the registration fee of Rs. 1500 to book your interview slot.",
+      "expectRules": ["fee"]
+    },
+    {
+      "id": "D06", "category": "interrupted", "expected": "clear", "research": "interrupted",
+      "text": "Company: Wipro\nYour interview for the developer role is scheduled for Monday at our office. Contact hr@wipro.com"
+    },
+    {
+      "id": "D07", "category": "conflict", "expected": "caution", "research": "complete",
+      "text": "Company: Harborline Logistics\nInterview for the operations executive role next week at our office.",
+      "checks": { "website": ["matched", ["https://harborline.in/"]], "careers": ["conflicting", ["https://harborline.in/careers", "https://harborline-jobs.com/"]] },
+      "expectRules": ["conflict"]
+    },
+    {
+      "id": "D08", "category": "listings", "expected": "clear", "research": "complete",
+      "text": "Company: Northwind Talent\nRole: Talent Acquisition Specialist\nLocation: Mumbai. Interview next week at our office.",
+      "checks": { "website": ["matched", ["https://northwindtalent.in/"]] },
+      "listings": {
+        "role": "Talent Acquisition Specialist", "city": "Mumbai", "expectGroups": 1,
+        "hits": [
+          ["www.naukri.com", "/job-listings-talent-acquisition-specialist-northwind-mumbai", "Talent Acquisition Specialist - Northwind Talent - Mumbai", "Northwind Talent hiring in Mumbai"],
+          ["www.shine.com", "/jobs/talent-acquisition-specialist/northwind/123", "Talent Acquisition Specialist | Northwind Talent | Mumbai", "Northwind Talent"],
+          ["in.indeed.com", "/viewjob?jk=abc", "Northwind Talent: Talent Acquisition Specialist, Mumbai", "Northwind Talent"]
+        ]
+      }
+    },
+    {
+      "id": "D09", "category": "listings", "expected": "caution", "research": "complete",
+      "text": "Company: Northwind Talent\nRole: Talent Acquisition Specialist\nLocation: Mumbai. Interview next week at our office.",
+      "checks": { "website": ["matched", ["https://northwindtalent.in/"]] },
+      "listings": {
+        "role": "Talent Acquisition Specialist", "city": "Mumbai", "expectGroups": 1,
+        "hits": [["www.naukri.com", "/job-listings-talent-acquisition-specialist-northwind-pune", "Talent Acquisition Specialist - Northwind Talent - Pune", "Northwind Talent hiring in Pune"]]
+      },
+      "expectRules": ["conflict"]
+    },
+    {
+      "id": "D10", "category": "sparse", "expected": "unknown", "research": "none",
+      "url": true,
+      "text": "https://careers.unknown-company.example/jobs/42"
+    },
+    {
+      "id": "D11", "category": "sparse", "expected": "unknown", "research": "complete",
+      "text": "Hi",
+      "checks": {}
+    },
+    {
+      "id": "D12", "category": "interrupted", "expected": "high", "research": "interrupted",
+      "text": "Company: TCS\nUrgent: send your Aadhaar and PAN card today to private@tcs.com.offer-desk.example to confirm the job.",
+      "expectRules": ["documents", "pressure", "domain"]
+    },
+    {
+      "id": "D13", "category": "allegations", "expected": "clear", "research": "complete",
+      "text": "Company: Northwind Talent\nInterview for the analyst role next week at our office.",
+      "checks": { "alerts": ["matched", ["https://economictimes.indiatimes.com/northwind-scam"], ["report"]] }
+    },
+    {
+      "id": "D14", "category": "contact", "expected": "caution", "research": "complete",
+      "text": "Company: TCS\nInterview for the developer role next week. Contact hr@tcs-careers.com",
+      "checks": { "website": ["matched", ["https://www.tcs.com/"]] },
+      "expectRules": ["domain"]
+    }
+  ]
+}

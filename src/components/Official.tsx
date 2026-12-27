@@ -42,6 +42,8 @@ export function permitted(url: string) {
         "www.hindalco.com",
         "www.ultratechcement.com",
         "careers.jio.com",
+        "myaadhaar.uidai.gov.in",
+        "www.rbi.org.in",
       ].includes(u.hostname)
     );
   } catch {

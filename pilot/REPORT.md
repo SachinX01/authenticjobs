@@ -36,6 +36,51 @@ A warning means High concern or Caution. Exact matches also distinguish these le
 6. Walk through the same tasks with a screen reader and keyboard on target devices. Listen for progress, validation errors, results and timeline changes. Test high zoom and printed summaries. Document device, browser, assistive technology and any blockers.
 7. Review false reassurance and misleading warnings first. Record fixes, new version and results on fresh independent cases. Obtain explicit approval for a named hosting project before public deployment.
 
+## Deep Scan evaluation · 27 December 2026
+
+**Release decision — hold public deployment.** The expanded report passes its engineering checks. Public release still needs independent labeled cases, participant comprehension results, a live screen-reader walkthrough, a named hosting target and explicit approval. A local hackathon demo with live Tavily research is supported and documented in the [README](../README.md).
+
+### Development cases
+
+`npm run evaluate:deepscan` runs [14 synthetic cases](deepscan-cases.json) through the full Deep Scan report. Ten have complete live-style research, three have interrupted research and one has none. The developer wrote and labeled them while building, so they are regression examples, not an accuracy estimate.
+
+| Measure | Result |
+| --- | --- |
+| Matched decisions | 14/14 |
+| False reassurance (expected warning, reported clear) | 0 |
+| False alarms (expected clear, reported warning) | 0 |
+| Missed expected warnings | 0 (one harness bug fixed: grouped contact findings now count as personal or domain) |
+| Source errors (research claims without an HTTPS source) | 0 after adding a source to two curated contact fixtures |
+| Duplicate listings (copies split into extra groups) | 0 |
+| Unknown / applicable checks | 86/265 |
+| Unsupported summary claims | 0 |
+| User comprehension | Not measured. Requires the protocol below |
+
+The earlier text sets still pass: `npm run evaluate` matches 20/20 and `npm run evaluate -- pilot/holdout.json` matches 10/10 under decision policy 2.0.
+
+### Live research measurements
+
+| Measure | Result |
+| --- | --- |
+| Latency, fresh scan with a role | 2.3–2.9 s, median 2.4 s (TCS, Wipro, Conviction HR) |
+| Tavily credits per fresh scan | 3 |
+| Cached repeat without a role | about 3 ms, 0 credits, kept after restart |
+| Cache freshness | Employer facts expire after 7 days; expired facts are shown as Expired if the provider fails |
+| Provider failures in live runs | 0 of 3 fresh scans. Missing key, timeout, quota and partial failures are covered by tests |
+| Live spend so far | 45 counted calls of the 600 demo cap |
+
+Earlier live runs found and fixed four issues: RDAP rejected requests without a user agent, shared first words matched unrelated companies, personal LinkedIn profiles appeared as listings, and office cities came from unrelated snippet text. Known limits: snippets can name related entities (Infosys BPM for Infosys), title matching is word-based, and Tavily's index can miss pages or include old ones.
+
+### Extended protocol for Deep Scan
+
+Follow the independent pilot protocol above, with these additions:
+
+1. Prepare cases in the format of `deepscan-cases.json` under `pilot/private/`. Independent reviewers label the expected level and expected warning rules before seeing any output. For live-research cases, record the research fixture or run date with the label.
+2. Include complete, interrupted (`"research": "interrupted"`) and research-off cases. Include real employers being impersonated, unlisted employers, similar names, syndicated listings, different-city listings and allegation-only alerts.
+3. Run `npm run evaluate:deepscan -- pilot/private/cases.json`. Only aggregate counts and mismatched case IDs are printed. Review false reassurance first, then missed warnings, source errors, duplicate listings and unsupported summary claims.
+4. For comprehension, ask participants after each report: what is the strongest reason, does a matching domain prove the recruiter is genuine, what does “Evidence quality Good” mean next to High concern, and what would you do next. Record correct answers and misunderstandings with Private feedback.
+5. Repeat the screen-reader walkthrough on the report, consent preview, similar-name choice, ranked next steps and recovery handoff. Include withdrawing consent and cancelling research.
+
 ## Official sources and maintenance
 
 The [directory](../src/data/employers.json) contains 25 records with scope, sources and review dates. Records without confirmed hiring domains leave the email comparison unknown. Employer policy and visible domain matches never verify a person. Recheck the original notices before launch and periodically after launch. Remove unsupported records and update allowed hosts, regression tests and data versions together.

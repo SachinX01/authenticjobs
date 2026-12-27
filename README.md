@@ -95,9 +95,9 @@ Local English recruitment screening MVP. See the [release decision and pilot pro
 
 Run `npm test`, `npm run lint` and `npm run build` (includes type checking). For browser checks, keep the dev server on port 5173 and run `npm run test:browser` with Microsoft Edge installed.
 
-### Assessment policy v1.4
+### Assessment policy (rules 1.5, decision policy 2.0)
 
-The scanner applies English patterns in src/domain/scan.ts and reads severity explanations and advice from src/data/rules.json. Update the rules version and regression tests when changing behavior.
+The scanner applies English patterns in src/domain/scan.ts and reads severity explanations and advice from src/data/rules.json. Update the rules version and regression tests when changing behavior. The concern level for the scanner, the Deep Scan report and the tracker comes from one function, `decide()` in src/domain/decision.ts (policy 2.0). Report-level concerns (messaging-only contact, a researched domain mismatch, conflicting live sources) are saved to the tracker as rule IDs.
 
 - A credential request or apparent recruitment payment takes precedence over moderate findings and missing evidence. An unusual domain, sensitive document request and time pressure in the same scan also trigger High concern while unresolved. Other findings trigger caution. Only the first matching excerpt per rule appears.
 - With no findings, a message needs at least 45 trimmed characters and a recognized recruitment term to show no major warning signs. Otherwise information is insufficient. This heuristic cannot authenticate a job.
@@ -149,7 +149,35 @@ Recovery choices are temporary. The printable plan uses preset notes and referen
 
 Run `npm run test:preview` after building to run all Edge suites against a temporary loopback server that closes automatically. Use `npm run evaluate` and `npm run evaluate -- pilot/holdout.json` for the two synthetic sets. See [pilot evidence](pilot/REPORT.md) for interpretation and private input format.
 
-### Pilot checklist
+### Deep Scan deployment runbook
+
+**Build and start.** Run `npm ci`, `npm run build:demo` and `npm start`. One Node 26 process serves the app from `dist-demo` and `/api/research` on `PORT`, with the security headers from `firebase.json`. On a hosting provider, set `HOST=0.0.0.0` and `RESEARCH_TRUST_PROXY=1` so per-IP rate limits and HTTPS origin checks use the proxy headers.
+
+**Configuration** (server environment only; never use `VITE_` for secrets):
+
+| Variable | Demo value | Purpose |
+| --- | --- | --- |
+| `TAVILY_API_KEY` | secret | Tavily key. Store it in the host's secret settings |
+| `RESEARCH_PROVIDER` | `tavily` | `simulated` for the offline fallback |
+| `RESEARCH_PAID_CALLS` / `RESEARCH_MONTHLY_CALLS` | `enabled` / `600` | Both are required for Tavily. The cap counts provider calls, about 3 per fresh scan |
+| `RESEARCH_PER_SCAN_CALLS` | 6 (default) | Refuses providers that need more calls per scan |
+| `RESEARCH_RATE_PER_MINUTE` | 10 (default) | Requests per IP per minute |
+| `RESEARCH_TIMEOUT_MS` | `15000` | Provider timeout. On timeout the report is marked Deep Scan incomplete and offers Retry |
+| `RESEARCH_CACHE_DAYS` / `RESEARCH_CACHE_FILE` | 7 / `.cache/research.json` | Public employer facts and monthly usage. Use a persistent disk on the host, or the cap resets on redeploy |
+| `RESEARCH_ALLOWED_ORIGINS` | empty | Extra origins allowed to call the API. Same origin is always allowed |
+
+**Monitoring.** `GET /api/health` returns provider, mode, cap, calls used this month, cache entries and `ready`. It never returns submitted fields. Each request also logs one JSON line with status, duration, source (`provider`, `cache`, `timeout`) and status counts. Watch for `ready: false` (missing key or paid calls disabled), rising `timeout` or `unavailable` counts, and `monthlyUsed` nearing the cap. `npm run measure` (with `MEASURE_URL` set) reports latency, calls per scan, cache use and failures. It spends about 3 credits per employer in live mode.
+
+**Measured on 27 December 2026 (Tavily free tier):** a fresh scan with a role took 2.3–2.9 s (median 2.4 s) and used 3 credits. Cached repeats without a role took about 3 ms, used 0 credits and survived a restart. A missing key, timeout, provider error or quota each produce the incomplete state with Retry; the unit and browser tests cover each one.
+
+**Rollback.**
+- *Research problem:* set `RESEARCH_PROVIDER=simulated` and restart. Reports then label every research result as simulated and count none of them.
+- *Bad release:* redeploy the previous Git commit. The cache file is forward compatible, and you can delete it to start fresh. The monthly count resets if you delete it.
+- *Research off entirely:* deploy the static `dist` build (`npm run build`) instead. It shows “Public research is not available in this build” and sends no research requests.
+
+**Evaluation.** `npm run evaluate:deepscan` runs the [Deep Scan development cases](pilot/deepscan-cases.json) through the full report with complete, interrupted and no research. Pass a path under `pilot/private/` to run independently labeled cases. See the [pilot report](pilot/REPORT.md).
+
+## Pilot checklist
 
 - Reconfirm official reporting guidance including 1930 and the portal with current Indian government sources. Review [RBI fraud reporting guidance](https://rbi.org.in/commonman/images/FAME202426022024.pdf). Check the contact links without sending test complaints.
 - Use independently labeled English cases covering ordinary outreach, impersonation, later fees, credential requests and ambiguous evidence. Track misses, false warnings and unknown checks per category. Do not infer accuracy from synthetic regression tests.
