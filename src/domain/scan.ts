@@ -3,6 +3,7 @@ import { decide } from "./decision";
 import { readContext } from "./context";
 import { personalDomains } from "./contacts";
 import { cleanField } from "./research";
+import { paymentPattern } from "./payment";
 import { citiesIn, indiaBoards, indianBoard } from "./listings";
 import catalog from "../data/rules.json";
 import { directory, names } from "../services/directory";
@@ -64,7 +65,7 @@ const patterns = {
     /\b(?:training|equipment|registration|interview|onboarding|security|processing|exam(?:ination)?)\s+(?:fees?|charges?|deposit|payment)/gi,
   Documents:
     /\b(?:aadhaar|aadhar|pan(?: card)?|passport|bank details|bank account|identity proof|id proof)\b/gi,
-  "Payment ID": /\b[\w.-]{2,64}@[a-z]{2,30}\b(?!\.[a-z])/gi,
+  "Payment ID": paymentPattern,
 };
 // Company and role reading. Labels are tried first, then the headline, then
 // common sentences. A field stays blank when nothing clearly matches.

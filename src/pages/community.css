@@ -1,0 +1,137 @@
+.community {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  padding: clamp(12px, 3vw, 24px);
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  min-width: 0;
+  color: var(--ink);
+}
+.community h2,
+.community h3 {
+  margin: 12px 0;
+  font-weight: 750;
+}
+.community p {
+  white-space: pre-wrap;
+  margin: 10px 0;
+}
+.community fieldset,
+.community article {
+  padding: 14px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 16px 0;
+  background: var(--surface);
+}
+.community label,
+.community legend {
+  display: block;
+  margin: 10px 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.community input:not([type="checkbox"]),
+.community select,
+.community textarea {
+  display: block;
+  font: inherit;
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px;
+  margin: 4px 0;
+  background: white;
+  border: 1px solid #778884;
+  border-radius: 8px;
+}
+.community input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  margin: 0 8px 0 0;
+  accent-color: var(--forest);
+}
+.community textarea {
+  min-height: 90px;
+}
+.community button {
+  padding: 10px 14px;
+  white-space: normal;
+  height: auto;
+  min-height: 42px;
+  border-radius: 10px;
+}
+.community button:not(.primary) {
+  background: #e0eee8;
+  color: #134f45;
+  border: 1px solid #b5cfc4;
+}
+.community button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.community :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.community [role="alert"],
+.community small {
+  color: #982f07;
+}
+.community img,
+.community canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.aj-canvas {
+  position: relative;
+  max-width: 100%;
+  width: fit-content;
+  overflow: hidden;
+}
+.aj-canvas span {
+  position: absolute;
+  outline: 2px dashed #b40;
+  background: #ffad322f;
+}
+.aj-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 8px;
+}
+.aj-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 14px 0;
+}
+.aj-caution {
+  background: #fff2d9;
+  border-left: 5px solid var(--accent);
+  padding: 16px;
+  border-radius: 10px;
+}
+.aj-caution strong {
+  font-size: 21px;
+  color: #943600;
+}
+.community code {
+  display: block;
+  user-select: all;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--surface);
+}
+@media print {
+  .community {
+    display: none !important;
+  }
+}
