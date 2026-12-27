@@ -3,7 +3,7 @@
 // agency or a personal LinkedIn post, but a strong impersonation signal when
 // the message presents itself as a large employer that recruits through its
 // own domain and ATS.
-import { host } from "./scan";
+import { host } from "./scan.ts";
 
 export type ContextKind = "enterprise" | "agency" | "personal-post" | "general";
 export interface PostContext {

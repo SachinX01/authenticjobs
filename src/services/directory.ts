@@ -1,4 +1,4 @@
-import data from "../data/employers.json";
+import data from "../data/employers.json" with { type: "json" };
 export const directory = data.records;
 export const names = (e: (typeof directory)[number]) => [e.name, ...e.aliases];
 const generic = new Set(

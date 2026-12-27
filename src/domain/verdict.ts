@@ -1,9 +1,9 @@
 import type { DeepScanReport } from "./report";
-import { looksPrivate } from "./research";
-import catalog from "../data/rules.json";
+import { looksPrivate } from "./research.ts";
+import catalog from "../data/rules.json" with { type: "json" };
 
 // Check reviewed fields again because manual corrections can contain private data.
-function shareField(raw = "") {
+export function shareField(raw = "") {
   const value = raw.trim();
   if (
     looksPrivate(value) ||

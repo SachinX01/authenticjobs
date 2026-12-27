@@ -12,6 +12,8 @@ import { tavilyProvider } from "./tavily.ts";
 import { createHandler, maxBodyBytes } from "./handler.ts";
 import { createExtractHandler } from "./extract.ts";
 import { configure } from "./community/api.mjs";
+import { webhookPath, whatsappHandler } from "./whatsapp.mjs";
+import { createLive } from "./whatsapp-live.mjs";
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const config = readConfig(process.env);
@@ -40,8 +42,9 @@ const store = {
 };
 const handle = createHandler(config, provider, { store });
 const handleExtract = createExtractHandler(config, process.env.TAVILY_API_KEY, fetch, handle.spend);
-const host = process.env.HOST || "127.0.0.1";
-const port = Number(process.env.PORT || 8787);
+const whatsappOnly = process.argv.includes("--whatsapp-only");
+const host = whatsappOnly ? "127.0.0.1" : process.env.HOST || "127.0.0.1";
+const port = whatsappOnly ? Number(process.env.WHATSAPP_PORT || 8790) : Number(process.env.PORT || 8787);
 const trustProxy = process.env.RESEARCH_TRUST_PROXY === "1";
 
 // Optional static hosting of the built app with the same headers as
@@ -97,8 +100,22 @@ function serveStatic(req, res) {
   else createReadStream(file).pipe(res);
 }
 
-const community = configure({ ...process.env, SERVE_DIR: root });
+const community = !whatsappOnly && configure({ ...process.env, SERVE_DIR: root });
+const live = whatsappOnly && process.argv.includes("--live")
+  ? createLive({
+      root, headers, serveStatic, key: process.env.WHATSAPP_LIVE_KEY,
+      remoteOrigin: process.env.WHATSAPP_LIVE_ORIGIN,
+      remoteLogin: process.env.WHATSAPP_LIVE_USER,
+    })
+  : undefined;
+const whatsapp = whatsappHandler(process.env, {
+  required: whatsappOnly,
+  live,
+  preview: whatsappOnly && !live ? reply => console.log("\nLocal WhatsApp preview\n" + reply + "\n") : undefined,
+});
 const server = createServer(async (req, res) => {
+  if (req.url === webhookPath) return whatsapp(req,res);
+  if (whatsappOnly) return res.writeHead(404).end();
   if (/^\/api\/(admin\/)?community(?:\/|$)/.test(req.url)) return community(req,res);
   if (root && !req.url.startsWith("/api/")) return serveStatic(req, res);
   const controller = new AbortController();
@@ -142,7 +159,13 @@ const server = createServer(async (req, res) => {
       res.writeHead(500, { "content-type": "application/json" }).end('{"error":"server"}');
   }
 });
-server.listen(port, host, () =>
+server.listen(port, host, () => {
+  if (whatsappOnly) {
+    live?.start(Number(process.env.WHATSAPP_LIVE_PORT || 8791));
+    console.log("WhatsApp webhook only on http://127.0.0.1:" + server.address().port + webhookPath);
+    console.log("Reply mode: " + (process.env.TWILIO_REPLY_MODE || "trial") + ". Keep this preview terminal private.");
+    return;
+  }
   console.log(
     JSON.stringify({
       event: "listening",
@@ -154,7 +177,7 @@ server.listen(port, host, () =>
       monthlyCap: config.monthlyCallCap,
       keyLoaded: config.provider !== "tavily" || !!process.env.TAVILY_API_KEY,
     }),
-  ),
-);
+  );
+});
 if (config.provider === "tavily" && !process.env.TAVILY_API_KEY)
   console.warn("RESEARCH_PROVIDER=tavily but TAVILY_API_KEY is empty. Research will be unavailable.");

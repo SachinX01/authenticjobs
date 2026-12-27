@@ -93,6 +93,10 @@ React 19, TypeScript, Vite, PDF.js and Tesseract.js (local OCR) in the browser. 
 
 ## Getting Started
 
+For a judges' demo, see [WhatsApp Live Scanner](WHATSAPP-LIVE.md). It covers the private dashboard, local startup and presenting from another laptop over Tailscale Serve.
+
+For the Twilio trial, follow [WhatsApp text scanning](WHATSAPP.md) to configure the signed POST webhook, local preview, optional template and Windows ngrok tunnel.
+
 See [Private community reporting](COMMUNITY.md) for the optional SQLite server, moderator setup, retention, API and two-browser demo. Local scans work without this service.
 
 Local English recruitment screening MVP. See the [release decision and pilot protocol](pilot/REPORT.md). Run `npm ci` then `npm run dev -- --host 127.0.0.1`. Tested on Node 26.13.0. No keys or account required.

@@ -1,12 +1,12 @@
-import { corroborated } from "./policy";
-import { decide } from "./decision";
-import { readContext } from "./context";
-import { personalDomains } from "./contacts";
-import { cleanField } from "./research";
-import { paymentPattern } from "./payment";
-import { citiesIn, indiaBoards, indianBoard } from "./listings";
-import catalog from "../data/rules.json";
-import { directory, names } from "../services/directory";
+import { corroborated } from "./policy.ts";
+import { decide } from "./decision.ts";
+import { readContext } from "./context.ts";
+import { personalDomains } from "./contacts.ts";
+import { cleanField } from "./research.ts";
+import { paymentPattern } from "./payment.ts";
+import { citiesIn, indiaBoards, indianBoard } from "./listings.ts";
+import catalog from "../data/rules.json" with { type: "json" };
+import { directory, names } from "../services/directory.ts";
 import type { Finding, ScanResult, Status } from "./types";
 export const limit = catalog.limit;
 type Rule = keyof typeof catalog.rules;
@@ -194,12 +194,18 @@ export function readPost(text: string) {
     return "";
   };
   const first = lines[0] ?? "";
+  // A forwarded offer may wrap between the article and the title. Only join
+  // lines inside an explicit selection phrase, never adjacent labelled fields.
+  const offerTitle = body.replace(/\s+/g, " ").match(
+    /\b(?:(?:selected|shortlisted|chosen|hired|recruited) (?:for|as)|offered|offer you) (?:(?:a|an|the) )?(?:(?:position|role|post) of )?([\p{L}][\p{L}\d+#/-]*(?: [\p{L}\d+#/-]+){0,6}?)(?= (?:position|role|job|at|with|in|based|starting)\b|[.,!?]|$)/iu,
+  )?.[1];
   const role =
     cut(
       labelled("job title|job role|role|position|designation|post|profile") ||
         body.match(/\b(?:role|position|job title|designation|post)\s*[:=]\s*([^\n]+)/i)?.[1] ||
         "",
     ) ||
+    (offerTitle && isTitle(offerTitle) ? cleanField(offerTitle) : "") ||
     headRole ||
     (!/[|:.!?]/.test(first) && isTitle(first) ? first : "") ||
     sentence("\\b[Ll]ooking for (?:a|an) ") ||

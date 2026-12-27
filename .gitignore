@@ -3,6 +3,7 @@ public/ocr/
 dist/
 *.local
 .env*
+!.env.example
 !.env.community.example
 *.sqlite*
 playwright-report/
