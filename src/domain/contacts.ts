@@ -103,7 +103,7 @@ export function analyzeContacts(input: {
       official: "Matches the published hiring domain. This does not confirm the sender or the recruiter’s authority.",
       "look-alike": "Resembles the employer’s domain but is different. Look-alike addresses are a common impersonation method.",
       "personal mailbox": "A personal mailbox does not show company affiliation. It does not prove impersonation either.",
-      "different domain": "Differs from the published hiring domain. Confirm the address through the employer’s official channel.",
+      "different domain": `The email is @${domain}, but the company uses @${known[0]}. Ask the company through its website before you send your resume.`,
       unknown: "No published hiring domain is available to compare.",
     }[verdict];
     return { masked: mask(e), domain, verdict, explanation };

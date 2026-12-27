@@ -1,12 +1,14 @@
 // Client helper for optional server-side Job URL extraction.
 // Falls back cleanly when extraction is unavailable or blocked by login walls.
+import type { AuthorPost } from "../domain/poster";
+
 export interface Poster {
   name: string;
   // The LinkedIn profile name from the address, for example "asha-rao".
   profile: string;
 }
 export type ExtractResult =
-  | { ok: true; url: string; text: string; truncated: boolean; filtered: boolean; poster?: Poster }
+  | { ok: true; url: string; text: string; truncated: boolean; filtered: boolean; poster?: Poster; authorPosts: AuthorPost[] }
   | { ok: false; error: string };
 
 export const extractConfigured = () =>
@@ -33,6 +35,7 @@ export async function extractUrl(url: string, signal?: AbortSignal): Promise<Ext
       truncated?: boolean;
       filtered?: boolean;
       poster?: Poster;
+      authorPosts?: AuthorPost[];
       error?: string;
     };
     if (!res.ok || !data.ok || !data.text) {
@@ -48,6 +51,7 @@ export async function extractUrl(url: string, signal?: AbortSignal): Promise<Ext
       truncated: Boolean(data.truncated),
       filtered: Boolean(data.filtered),
       poster: data.poster,
+      authorPosts: data.authorPosts ?? [],
     };
   } catch {
     return {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findPoster } from "../server/extract";
+import { findAuthorPosts, findPoster } from "../server/extract";
+import { posterEvidence } from "../src/domain/poster";
 import { postDate, readProfile, relatedPosts } from "../server/tavily";
 import { buildReport } from "../src/domain/report";
 import { scan } from "../src/domain/scan";
@@ -95,6 +96,7 @@ describe("the person who posted", () => {
       title: "Talent Acquisition - HR",
       employer: "Acme Finance Ltd.",
       status: "listed",
+      recruits: true,
     });
     expect(readProfile(profile("Other Agency"), ["Acme Finance"]).status).toBe("different");
     expect(readProfile("# Asha Rao", ["Acme Finance"]).status).toBe("unreadable");
@@ -122,5 +124,42 @@ describe("recent posts and fetched links", () => {
     expect(buildReport(result, text, { state: "incomplete", reason: "declined" }).concern).toBe("No major warning signs detected");
     const address = scan("https://infosys.com/job", true);
     expect(buildReport(address, "https://infosys.com/job", { state: "incomplete", reason: "declined" }).concern).toBe("Insufficient information");
+  });
+});
+
+describe("the poster's own posts", () => {
+  const post = (slug: string, body: string) =>
+    "[](https://www.linkedin.com/posts/" + slug + "_hiring-activity-7540772054393061376-ab)\n\n[](https://in.linkedin.com/in/" + slug +
+    "?trk=x)[Name](https://in.linkedin.com/in/" + slug + "?trk=y)\n\n    *   [Report this post](https://www.linkedin.com/uas/login)\n\n" +
+    body + "\n\n[Like](https://www.linkedin.com/l)\n\n*   \n";
+  const page =
+    "We are hiring.\n\nMore Relevant Posts\n\n*   \n" +
+    post("asha-rao", "Acme Finance is hiring.\nRegards,\nAsha Rao\nAsst. Manager \u2013 Talent Acquisition\nAcme Finance") +
+    post("someone-else", "Acme Finance is hiring interns.");
+  const author = { name: "Asha Rao", profile: "asha-rao", posts: findAuthorPosts(page, "asha-rao") };
+  const now = Date.parse("2026-12-27T00:00:00Z");
+
+  it("reads only posts written by that profile", () => {
+    expect(author.posts).toHaveLength(1);
+    expect(author.posts[0]!.text).not.toContain("interns");
+  });
+
+  it("counts recent hiring posts for the company and reads the sign-off", () => {
+    expect(posterEvidence(author, "Acme Finance", now)).toEqual({ posts: 1, title: "Asst. Manager \u2013 Talent Acquisition" });
+    expect(posterEvidence(author, "Other Bank", now).posts).toBe(0);
+    expect(posterEvidence(author, "Acme Finance", now + 400 * 86400000).posts).toBe(0);
+  });
+});
+
+describe("company names without their legal ending", () => {
+  it("matches a headline that leaves out Private Limited", () => {
+    const page = "# Asha Rao\n\n**Headline:** Director HR at ACME Finance Solutions | Speaker";
+    expect(readProfile(page, ["Acme Finance Private Limited"])).toMatchObject({
+      status: "listed",
+      title: "Director HR at ACME Finance Solutions",
+      employer: "",
+      recruits: true,
+    });
+    expect(readProfile(page, ["Other Bank Pvt. Ltd."]).status).not.toBe("listed");
   });
 });

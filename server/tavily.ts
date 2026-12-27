@@ -3,6 +3,7 @@
 // itself. Tavily returns titles, URLs and snippets that are mapped to the
 // nine Deep Scan checks. RDAP is queried only for a confirmed employer domain.
 import type { PosterProfile, RelatedPost, ResearchCheck, ResearchRequest, ResearchSource } from "../src/domain/research.ts";
+import { coreName } from "../src/domain/poster.ts";
 import { classifyListings, citiesIn, type Board, type ListingHit } from "../src/domain/listings.ts";
 import { QuotaError, type Provider, type ProviderResult } from "./providers.ts";
 
@@ -128,15 +129,21 @@ export function readProfile(raw: string, company: string[]): Omit<PosterProfile,
   const headline = field("Headline");
   const roles = [...raw.matchAll(/^[-*]\s+\*\*(.+?)\*\*\s+at\s+(.+?)\s*\([^()\n]*\bto present\)/gim)]
     .map((m) => ({ title: m[1]!.trim(), employer: m[2]!.trim() }));
-  const names = (s: string) => company.some((c) => compact(c).length >= 3 && compact(s).includes(compact(c)));
+  const about = field("Description");
+  const recruits = /\b(?:hr|human resources?|talent acquisition|recruit(?:er|ment|ing)|hiring)\b/i.test(
+    [headline, field("Current role"), about].join(" "),
+  );
+  const names = (s: string) =>
+    company.map(coreName).some((c) => compact(c).length >= 3 && compact(s).includes(compact(c)));
   const match = roles.find((r) => names(r.employer));
-  if (match) return { name, ...match, status: "listed" };
+  if (match) return { name, ...match, status: "listed", recruits };
   const at = headline.split(/[|\u2022]/).find((part) => /(?:@|\bat\b)/i.test(part) && names(part));
-  if (at) return { name, title: headline, employer: company[0]!, status: "listed" };
+  // The headline part already names the employer.
+  if (at) return { name, title: at.trim(), employer: "", status: "listed", recruits };
   const other = roles[0];
   return other
-    ? { name, ...other, status: "different" }
-    : { name, title: field("Current role") || headline, employer: "", status: "unreadable" };
+    ? { name, ...other, status: "different", recruits }
+    : { name, title: field("Current role") || headline, employer: "", status: "unreadable", recruits };
 }
 
 async function poster(

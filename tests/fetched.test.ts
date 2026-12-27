@@ -53,6 +53,13 @@ describe("reading fetched LinkedIn pages", () => {
     expect(text).not.toContain("Skip to main content");
   });
 
+  it("splits bulleted fields that arrive on one line", () => {
+    const page = header + "Acme is Hiring | Product Executive We are looking for a professional to join the operations team at Acme in Mumbai, " +
+      "working across branches and regions every day with the sales, credit and technology teams. Job Details \\* Position: MIS / Product Executive " +
+      "\\* Department: Business Operations \\* Location: Dadar, Mumbai \\* Experience: 1 to 4 Years \\* Industry: Banking and financial services";
+    expect(extractDetails(fetched(page))).toMatchObject({ role: "MIS / Product Executive", city: "Mumbai" });
+  });
+
   it("keeps application form links", () => {
     const page = header + "We are hiring. Apply using [this form](https://forms.gle/example) before Friday.";
     expect(cleanExtractedPost(page, url).text).toContain("https://forms.gle/example");
