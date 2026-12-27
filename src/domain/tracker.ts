@@ -1,4 +1,5 @@
-﻿import { corroborated } from "./policy";
+import { corroborated } from "./policy";
+import { decide } from "./decision";
 import type {
   Opportunity,
   Stage,
@@ -6,7 +7,17 @@ import type {
   TimelineEntry,
   VerificationTask,
   Level,
+  DeepScanSummary,
 } from "./types";
+// A saved scan older than this should be re-run before relying on it.
+export const staleDays = 7;
+export function lastScan(job: Opportunity) {
+  return [...job.entries].reverse().find((e) => e.scanId);
+}
+export function stale(job: Opportunity, now = Date.now()) {
+  const last = lastScan(job);
+  return !!last && now - Date.parse(last.createdAt) > staleDays * 86400000;
+}
 import rules from "../data/rules.json";
 export const stages: Stage[] = [
   "discovered",
@@ -61,14 +72,13 @@ export function append(job: Opportunity, event: Partial<TimelineEntry>) {
   const combined = next.entries
     .slice(lastResolution + 1)
     .some((e) => corroborated(e.findingsSummary));
-  const level: Level =
-    combined || pending.some(severe)
-      ? "High concern"
-      : pending.length
-        ? "Caution"
-        : last === "No major warning signs detected"
-          ? last
-          : "Insufficient information";
+  // Same decision policy as the scanner and the Deep Scan report.
+  const level: Level = decide({
+    severities: pending.map((id) => (severe(id) ? "high" : "moderate")),
+    ruleIds: combined ? ["domain", "documents", "pressure"] : [],
+    conflicts: 0,
+    sufficient: last === "No major warning signs detected",
+  });
   entry.concern = level;
   return { ...next, currentConcern: level };
 }
@@ -79,6 +89,7 @@ export function attach(
   stage: Stage,
   r: ScanResult,
   tasks: VerificationTask[],
+  deepScan?: DeepScanSummary,
 ) {
   const current: Opportunity = job
     ? { ...job, stage }
@@ -105,6 +116,7 @@ export function attach(
     findingsSummary: ids,
     repeated: ids.filter((id) => pending.includes(id)),
     verificationTasks: tasks,
+    deepScan,
   });
 }
 export function verify(

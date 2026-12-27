@@ -1,21 +1,29 @@
 // Deep Scan report model. Every section of the report reads from one list of
 // observations with stable IDs, so a fact appears once and is referenced
-// from the overview, details and recommendations.
+// from the overview, details, summary and recommendations.
 import { directory, names } from "../services/directory";
 import {
   checkIds,
   checkLabel,
   checkState,
   looksPrivate,
+  type ListingGroup,
   type ResearchCheck,
   type ResearchCheckId,
   type ResearchMode,
   type ResearchSource,
 } from "./research";
 import type { ResearchState, IncompleteReason } from "../services/research";
-import type { Level, ScanResult, Source, Status } from "./types";
+import type { DeepScanSummary, Finding, Level, ScanResult, Source, Status } from "./types";
+import { analyzeContacts, mask, type ContactAnalysis } from "./contacts";
+import { decide, evidenceQuality, policyVersion, type Dimension, type Severity } from "./decision";
+import { describePay, experienceOverlaps, parseExperience, parsePay } from "./salary";
+import { canonicalCity, citiesIn } from "./listings";
+import { chooseSummary, type Sentence } from "./summary";
+import catalog from "../data/rules.json";
 
-export type Severity = "critical" | "high" | "moderate" | "low";
+export { mask };
+export type { Severity };
 export type Kind = "concern" | "support" | "conflict" | "unknown" | "info";
 export type Origin = "local" | ResearchMode;
 export interface Observation {
@@ -33,9 +41,12 @@ export interface Observation {
   limitation?: string;
   nextAction?: string;
   policyUrl?: string;
+  // Rule ID used by the decision policy and the tracker.
+  ruleId?: string;
 }
+export type Tone = "good" | "warn" | "bad" | "unknown";
 export interface Comparison {
-  id: "location" | "workMode" | "contact" | "salary" | "experience";
+  id: "location" | "listingLocation" | "workMode" | "contact" | "salary" | "experience";
   label: string;
   advertised: string;
   sourced: string;
@@ -44,7 +55,6 @@ export interface Comparison {
   simulated: boolean;
   note: string;
 }
-export type Tone = "good" | "warn" | "bad" | "unknown";
 export interface Answer {
   question: string;
   answer: string;
@@ -54,8 +64,11 @@ export interface Answer {
 export interface Details {
   role: string;
   city: string;
+  locality: string;
   vacancyId: string;
-  workMode: string;
+  workMode: "" | "Remote" | "Hybrid" | "On-site";
+  clientSite: boolean;
+  relocation: string;
   experience: string;
   salary: string;
 }
@@ -68,15 +81,26 @@ export interface ResearchItem {
   values: string[];
   origin?: ResearchMode;
   checkedAt?: string;
+  scope?: string;
+  groups: ListingGroup[];
+  boards: { platform: string; found: boolean }[];
+}
+export interface EmployerFacts {
+  feePolicy?: { text: string; source: string };
+  offerValidation?: string;
+  registered?: string;
+  candidates: string[];
+  alert?: "notice" | "report";
 }
 export interface DeepScanReport {
   id: string;
   scan: ScanResult;
+  policyVersion: string;
   concern: Level;
   strongest: string;
   nextAction: string;
   coverage: { completed: number; applicable: number };
-  evidence: { label: "Limited" | "Moderate" | "Good"; reasons: string[] };
+  evidence: { label: "Limited" | "Moderate" | "Good"; reasons: string[]; dimensions: Dimension[] };
   research: {
     state: ResearchState["state"];
     reason?: IncompleteReason;
@@ -92,20 +116,12 @@ export interface DeepScanReport {
   groups: Record<Severity, Observation[]>;
   checks: { label: string; status: string }[];
   details: Details;
+  contacts: ContactAnalysis;
+  facts: EmployerFacts;
+  summary: { sentences: Sentence[]; source: "local" | "ai" };
   employer?: (typeof directory)[number];
 }
 
-const cities = [
-  "Mumbai", "Navi Mumbai", "Thane", "Pune", "Bengaluru", "Bangalore", "Hyderabad",
-  "Chennai", "Kolkata", "New Delhi", "Delhi", "Gurugram", "Gurgaon", "Noida",
-  "Ahmedabad", "Jaipur", "Kochi", "Chandigarh", "Indore", "Lucknow", "Coimbatore",
-  "Nagpur", "Thiruvananthapuram", "Bhubaneswar", "Mysuru", "Visakhapatnam",
-  "Vadodara", "Surat", "Bhopal", "Patna", "Goa",
-];
-const canonicalCity = (c: string) =>
-  ({ bangalore: "Bengaluru", gurgaon: "Gurugram", delhi: "New Delhi" })[
-    c.toLowerCase() as "bangalore"
-  ] ?? c;
 const clip = (s: string, n = 60) => s.replace(/\s+/g, " ").trim().slice(0, n);
 const safe = (s: string) => (s && !looksPrivate(s) ? s : "");
 
@@ -113,58 +129,49 @@ export function extractDetails(text: string, salary: string[] = []): Details {
   const role =
     text.match(/\b(?:role|position|job title|designation|post)\s*[:=-]\s*([^\n,.;]{2,60})/i)?.[1] ??
     text.match(/\bfor (?:the|a|an) ([A-Z][\w&/+ -]{2,50}?) (?:role|position)\b/)?.[1] ??
-    text.match(/\b(?:hiring|opening for)\s+(?:a |an )?([A-Z][\w&/+-]*(?: [A-Z][\w&/+-]*){0,4})/)?.[1] ??
+    text.match(/\b(?:[Hh]iring|[Oo]pening for|[Ww]e are hiring)\s+(?:a |an |for (?:a |an |the )?)?([A-Z][\w&/+-]*(?: [A-Z][\w&/+-]*){0,4})/)?.[1] ??
     "";
-  const labelled = text.match(
-    /\b(?:location|city|based in|office in|located in|work location)\s*[:=-]?\s*([A-Z][\p{L} .-]{1,40})/u,
-  )?.[1];
-  const city =
-    cities.find((c) => labelled && new RegExp("\\b" + c + "\\b", "i").test(labelled)) ??
-    cities.find((c) => new RegExp("\\b" + c + "\\b", "i").test(text)) ??
-    "";
+  const line = text.match(/\b(?:location|city|based in|office in|located in|work location|address)\s*[:=-]?\s*([^\n]{2,90})/i)?.[1] ?? "";
+  const city = citiesIn(line)[0] ?? citiesIn(text)[0] ?? "";
+  const locality = city
+    ? line
+        .split(/[,;|]/)
+        .map((p) => p.replace(/[.]\s.*$/, "").trim())
+        .filter((p) => p && !citiesIn(p).length && !/\b(?:india|maharashtra|karnataka|tamil nadu|telangana|haryana|uttar pradesh|gujarat)\b/i.test(p) && !/\d{6}/.test(p))
+        .slice(0, 2)
+        .join(", ")
+    : "";
   const vacancyId =
     text.match(
       /\b(?:job|vacancy|requisition|req|reference|ref)\.?\s*(?:id|no\.?|number|code|#)\s*[:#-]?\s*([A-Z0-9][A-Z0-9\-_/]{2,29})/i,
     )?.[1] ?? "";
-  const workMode = /\b(?:remote|work from home|wfh)\b/i.test(text)
+  const workMode: Details["workMode"] = /\b(?:remote|work from home|wfh)\b/i.test(text)
     ? "Remote"
     : /\bhybrid\b/i.test(text)
       ? "Hybrid"
       : /\b(?:on-?site|on site|work from office|wfo|in-office)\b/i.test(text)
         ? "On-site"
         : "";
-  const range = text.match(/\b(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\s*(?:years?|yrs?)\b/i);
-  const plus = text.match(/\b(\d{1,2})\+?\s*(?:years?|yrs?)\s+(?:of\s+)?experience\b/i);
-  const experience = range
-    ? range[1] + "–" + range[2] + " years"
-    : plus
-      ? plus[1] + "+ years"
-      : /\bfreshers?\b/i.test(text)
-        ? "Freshers"
-        : "";
+  const pay = parsePay(text);
   return {
     role: safe(clip(role)),
-    city: canonicalCity(city),
+    city: city ? canonicalCity(city) : "",
+    locality: safe(clip(locality, 60)),
     vacancyId: /^\d{10,12}$/.test(vacancyId) ? "" : vacancyId,
     workMode,
-    experience,
-    salary: clip(salary[0] ?? "", 80),
+    clientSite: /\bclient (?:site|location|office|place|premises)\b|\bdeputed\b|\bdeployment at (?:the )?client\b/i.test(text),
+    relocation: /\brelocation (?:assistance|support|allowance|provided|offered)\b/i.test(text)
+      ? "Relocation support offered"
+      : /\b(?:willing|ready|must|open|need) to relocate\b/i.test(text)
+        ? "Must relocate"
+        : /\bno relocation\b/i.test(text)
+          ? "No relocation"
+          : "",
+    experience: parseExperience(text)?.text ?? "",
+    salary: pay ? describePay(pay) : clip(salary[0] ?? "", 80),
   };
 }
 
-export function mask(value: string) {
-  if (value.includes("@")) {
-    const [user, domain] = value.split("@");
-    return user.slice(0, 2) + "•••@" + domain;
-  }
-  const digits = value.replace(/\D/g, "");
-  return digits.length >= 10
-    ? "+91 " + digits.slice(-10, -8) + "••••••" + digits.slice(-2)
-    : "•••";
-}
-
-const order: Severity[] = ["critical", "high", "moderate", "low"];
-const personalDomains = /^(gmail|outlook|yahoo|hotmail|rediffmail|proton)\.(com|me|in)$/;
 const researchStatusText: Record<ResearchItem["status"], string> = {
   matched: "Matched",
   conflicting: "Conflicting",
@@ -176,18 +183,25 @@ const researchStatusText: Record<ResearchItem["status"], string> = {
   pending: "Checking…",
 };
 export const statusText = (s: ResearchItem["status"]) => researchStatusText[s];
+const order: Severity[] = ["critical", "high", "moderate", "low"];
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
 
 export function buildReport(
   scan: ScanResult,
   text: string,
   research: ResearchState,
+  overrides: Partial<Details> = {},
 ): DeepScanReport {
   const fields = scan.extractedSummary;
-  const details = extractDetails(text, fields.Salary);
+  const details = { ...extractDetails(text, fields.Salary), ...overrides };
   const company = fields.Company?.[0]?.trim().toLowerCase() ?? "";
-  const employer = directory.find((e) =>
-    names(e).some((n) => n.toLowerCase() === company),
-  );
+  const employer = directory.find((e) => names(e).some((n) => n.toLowerCase() === company));
   const response = research.state === "pending" ? undefined : research.response;
   const mode = response?.mode;
   const items: ResearchItem[] = checkIds.map((id) => {
@@ -202,44 +216,58 @@ export function buildReport(
       values: c?.values ?? [],
       origin: c ? mode : undefined,
       checkedAt: c?.checkedAt,
+      scope: c?.scope,
+      groups: c?.groups ?? [],
+      boards: c?.boards ?? [],
     };
   });
   const item = (id: ResearchCheckId) => items.find((i) => i.id === id)!;
+  const counted = (i: ResearchItem) => i.origin === "live";
+  const values = (i: ResearchItem, prefix: string) =>
+    i.values.filter((v) => v.startsWith(prefix + ":")).map((v) => v.slice(prefix.length + 1));
 
-  // Local findings. One address that is both personal and off-domain is one
-  // contact observation, not two.
+  // Employer facts (Phase 12).
+  const website = item("website");
+  const alerts = item("alerts");
+  const facts: EmployerFacts = {
+    feePolicy: employer?.recruitmentPolicy
+      ? { text: employer.recruitmentPolicy, source: "Curated directory, reviewed " + employer.lastReviewedAt }
+      : alerts.status === "matched" && alerts.values.includes("notice")
+        ? { text: "The employer publishes a recruitment fraud notice. Read its fee guidance at the linked source.", source: "Verified notice" }
+        : undefined,
+    // Directory notes hold the reviewed offer-validation route, where known.
+    offerValidation: employer?.notes || undefined,
+    registered: values(website, "registered")[0],
+    candidates: values(website, "candidate"),
+    alert: alerts.values.includes("notice") ? "notice" : alerts.values.includes("report") ? "report" : undefined,
+  };
+  const ambiguous = website.status === "conflicting" && facts.candidates.length > 1;
+
+  // Contacts (Phase 14), compared locally against curated or researched domains.
+  const careersSource = item("careers").status === "matched" ? item("careers").sources[0]?.url : undefined;
+  const contactDomains = item("contact").status === "matched" ? item("contact").values.filter((v) => !v.includes(":")) : [];
+  const siteDomain =
+    values(item("contact"), "site")[0] ??
+    (website.status === "matched" && website.sources[0] && website.sources[0].publisher !== "Curated directory"
+      ? hostOf(website.sources[0].url)
+      : undefined);
+  const contacts = analyzeContacts({
+    text,
+    emails: fields.Email ?? [],
+    phones: fields.Phone ?? [],
+    urls: fields.URL ?? [],
+    curated: employer && { officialDomains: employer.officialDomains, careersUrl: employer.careersUrl, name: employer.name },
+    research: website.origin ? { origin: website.origin, contactDomains, siteDomain, careersUrl: careersSource } : undefined,
+  });
+
+  // Observations. One address is one contact observation, however many
+  // rules it triggers.
   const observations: Observation[] = [];
-  const contactGroups = new Map<string, Observation>();
+  const byAddress = new Map<string, Finding[]>();
   for (const f of scan.findings) {
-    const severity: Severity = f.severity;
     if (f.ruleId === "personal" || f.ruleId === "domain") {
-      const key = "contact:" + f.evidenceExcerpt.toLowerCase();
-      const existing = contactGroups.get(key);
-      if (existing) {
-        existing.claim += " " + f.explanation;
-        existing.policyUrl ??= f.sourceRef;
-        if (order.indexOf(severity) < order.indexOf(existing.severity!))
-          existing.severity = severity;
-        continue;
-      }
-      const o: Observation = {
-        id: key,
-        section: "contact",
-        claim: f.explanation,
-        kind: "concern",
-        status: "Concern",
-        sourceType: f.sourceType,
-        origin: "local",
-        excerpt: f.evidenceExcerpt.includes("@") ? mask(f.evidenceExcerpt) : f.evidenceExcerpt,
-        sources: [],
-        date: f.createdAt,
-        severity,
-        limitation: "A contact address alone cannot prove or disprove impersonation.",
-        nextAction: f.recommendedAction,
-        policyUrl: f.sourceRef,
-      };
-      contactGroups.set(key, o);
-      observations.push(o);
+      const key = f.evidenceExcerpt.toLowerCase();
+      byAddress.set(key, [...(byAddress.get(key) ?? []), f]);
       continue;
     }
     observations.push({
@@ -253,11 +281,64 @@ export function buildReport(
       excerpt: f.evidenceExcerpt.slice(0, 160),
       sources: [],
       date: f.createdAt,
-      severity,
+      severity: f.severity,
       nextAction: f.recommendedAction,
       policyUrl: f.sourceRef,
+      ruleId: f.ruleId,
     });
   }
+  const route = contacts.official.route;
+  for (const e of contacts.emails) {
+    const address = (fields.Email ?? []).find((x) => mask(x.toLowerCase()) === e.masked && x.toLowerCase().endsWith("@" + e.domain)) ?? "";
+    const local = byAddress.get(address.toLowerCase()) ?? [...byAddress.entries()].find(([k]) => k.endsWith("@" + e.domain))?.[1] ?? [];
+    const confirmed = contacts.confirmedMismatch.includes(e);
+    if (local.length || confirmed) {
+      const ruleId = local.find((f) => f.ruleId === "domain") || e.verdict === "look-alike" || e.verdict === "different domain" ? "domain" : "personal";
+      observations.push({
+        id: "contact:" + e.masked,
+        section: "contact",
+        claim: (e.verdict === "unknown" ? local.map((f) => f.explanation).join(" ") || e.explanation : e.explanation),
+        kind: "concern",
+        status: e.verdict === "look-alike" ? "Look-alike domain" : e.verdict === "personal mailbox" ? "Personal mailbox" : "Different domain",
+        sourceType: local[0]?.sourceType ?? "public research",
+        origin: local.length || contacts.official.source === "curated directory" ? "local" : (contacts.official.origin as Origin),
+        excerpt: e.masked,
+        sources: [],
+        date: local[0]?.createdAt,
+        severity: "moderate",
+        limitation: "Neither a personal mailbox nor a different domain proves impersonation.",
+        nextAction: route ? "Reply only through the official channel: " + route.label + "." : local[0]?.recommendedAction ?? catalog.rules.personal[2],
+        policyUrl: local.find((f) => f.sourceRef)?.sourceRef,
+        ruleId,
+      });
+    } else if (e.verdict === "official" && contacts.official.source !== "simulated")
+      observations.push({
+        id: "contact:domain-match",
+        section: "contact",
+        claim: "The submitted email domain matches the published hiring domain.",
+        kind: "support",
+        status: "Matched",
+        sourceType: contacts.official.source === "curated directory" ? "curated official source" : "public research",
+        origin: contacts.official.source === "curated directory" ? "local" : "live",
+        sources: [],
+        date: employer?.lastReviewedAt,
+        limitation: "A matching domain does not confirm the sender or the recruiter’s authority.",
+      });
+  }
+  if (contacts.messagingOnly)
+    observations.push({
+      id: "contact:messaging-only",
+      section: "contact",
+      claim: catalog.rules.messaging[0] + ". " + catalog.rules.messaging[1],
+      kind: "concern",
+      status: "Messaging only",
+      sourceType: "submitted text",
+      origin: "local",
+      sources: [],
+      severity: "moderate",
+      nextAction: catalog.rules.messaging[2],
+      ruleId: "messaging",
+    });
   if (employer)
     observations.push({
       id: "directory:" + employer.id,
@@ -271,28 +352,15 @@ export function buildReport(
       date: employer.lastReviewedAt,
       limitation: "A listed company does not confirm the recruiter or the vacancy.",
     });
-  if (employer && scan.checks["Domain warning"] === "no issue observed" && fields.Email?.length)
-    observations.push({
-      id: "contact:domain-match",
-      section: "contact",
-      claim: "Submitted email domain matches a published hiring domain for " + employer.name + ".",
-      kind: "support",
-      status: "Matched",
-      sourceType: "curated official source",
-      origin: "local",
-      sources: [],
-      date: employer.lastReviewedAt,
-      limitation: "A matching domain does not confirm the sender or recruiter authority.",
-    });
   for (const i of items) {
     if (i.status === "pending") continue;
     const kind: Kind =
-      i.status === "matched"
-        ? i.id === "alerts"
-          ? "info"
-          : "support"
-        : i.status === "conflicting"
-          ? "conflict"
+      i.status === "conflicting"
+        ? "conflict"
+        : i.status === "matched"
+          ? i.id === "alerts" || i.id === "press"
+            ? "info"
+            : "support"
           : i.status === "no match" && (i.id === "alerts" || i.id === "press")
             ? "info"
             : "unknown";
@@ -301,119 +369,130 @@ export function buildReport(
       section: i.id === "listings" ? "vacancy" : i.id === "contact" ? "contact" : "employer",
       claim: i.label + ". " + i.summary,
       kind,
-      status: statusText(i.status),
+      status: i.id === "alerts" && facts.alert === "report" ? "Public allegation (unverified)" : i.id === "alerts" && facts.alert === "notice" ? "Verified notice" : statusText(i.status),
       sourceType: "public research",
       origin: i.origin ?? "local",
       sources: i.sources,
       date: i.checkedAt,
-      limitation:
-        i.origin !== "simulated" && i.status === "no match"
-            ? "Absence from checked sources is not evidence of fraud or safety."
-            : undefined,
+      severity: kind === "conflict" ? "moderate" : undefined,
+      limitation: i.origin !== "simulated" && i.status === "no match" ? "Absence from checked sources is not evidence of fraud or safety." : i.scope,
+      ruleId: kind === "conflict" ? "conflict" : undefined,
     });
   }
+
+  // Decision policy (Phase 17). Simulated observations never count.
+  const counts = (o: Observation) => o.origin !== "simulated";
+  const concerns = observations
+    .filter((o) => o.kind === "concern" && counts(o))
+    .sort((a, b) => order.indexOf(a.severity!) - order.indexOf(b.severity!));
+  const conflicts = observations.filter((o) => o.kind === "conflict" && o.origin === "live");
+  const sufficient = scan.inputType !== "url" && !scan.limitations.some((l) => l.startsWith("Limited recruitment context"));
+  const concern = decide({
+    severities: concerns.map((o) => o.severity!),
+    ruleIds: [...scan.findings.map((f) => f.ruleId), ...concerns.flatMap((o) => (o.ruleId ? [o.ruleId] : []))],
+    conflicts: conflicts.length,
+    sufficient,
+  });
+  const urgent = concerns.filter((o) => o.severity === "critical" || o.severity === "high");
+  const groups = Object.fromEntries(
+    order.map((s) => [s, observations.filter((o) => (o.kind === "concern" || o.kind === "conflict") && o.severity === s)]),
+  ) as Record<Severity, Observation[]>;
 
   // Coverage: local checks plus research checks. Only live, completed
   // lookups count. Unknowns stay in the denominator.
   const checks: Record<string, Status> = { ...scan.checks };
-  for (const i of items)
-    checks[i.label] =
-      i.status === "pending" ? "unknown" : checkState(i.status, i.origin);
+  for (const i of items) checks[i.label] = i.status === "pending" ? "unknown" : checkState(i.status, i.origin);
   const statuses = Object.values(checks);
   const coverage = {
     completed: statuses.filter((s) => s === "concern" || s === "no issue observed").length,
     applicable: statuses.filter((s) => s !== "not applicable").length,
   };
-
   const reason = research.state === "incomplete" ? research.reason : undefined;
-  const missing = items
-    .filter((i) => ["unavailable", "expired", "not checked", "pending"].includes(i.status))
-    .map((i) => i.label);
+  const missing = items.filter((i) => ["unavailable", "expired", "not checked", "pending"].includes(i.status)).map((i) => i.label);
   const incomplete = research.state !== "complete";
 
-  const concerns = observations
-    .filter((o) => o.kind === "concern")
-    .sort((a, b) => order.indexOf(a.severity!) - order.indexOf(b.severity!));
-  const conflicts = observations.filter((o) => o.kind === "conflict");
-  const urgent = concerns.filter((o) => o.severity === "critical" || o.severity === "high");
-  const groups = Object.fromEntries(
-    order.map((s) => [s, concerns.filter((o) => o.severity === s)]),
-  ) as Record<Severity, Observation[]>;
-
-  const live = items.filter((i) => i.origin === "live");
-  const publishers = new Set(
-    live
-      .filter((i) => i.status === "matched")
-      .flatMap((i) => i.sources.map((s) => s.publisher || s.url)),
-  );
-  const evidenceReasons: string[] = [];
-  if (!live.length)
-    evidenceReasons.push(
-      mode === "simulated"
-        ? "Research results are simulated fixtures and carry no weight."
-        : "Only local checks of the submitted text and the curated directory.",
-    );
-  if (incomplete) evidenceReasons.push("Some public research checks are missing.");
-  if (conflicts.length) evidenceReasons.push("Sources disagree on at least one fact.");
-  if (live.length && publishers.size < 2)
-    evidenceReasons.push("Fewer than two independent publishers agree.");
-  evidenceReasons.push("Recruiter authority cannot be confirmed automatically.");
-  const evidence = {
-    label: (live.length && publishers.size >= 2 && !conflicts.length && !incomplete
-      ? "Good"
-      : live.length && publishers.size >= 1
-        ? "Moderate"
-        : "Limited") as DeepScanReport["evidence"]["label"],
-    reasons: evidenceReasons,
-  };
+  // Evidence quality (Phase 17): authority, relevance, freshness,
+  // independence and agreement of live sources.
+  const officialDomains = contacts.official.source === "simulated" ? [] : contacts.official.domains;
+  const liveSources = items
+    .filter((i) => counted(i) && i.status === "matched")
+    .flatMap((i) => i.sources)
+    .map((s) => {
+      const h = hostOf(s.url);
+      return {
+        publisher: s.publisher === "Curated directory" ? "curated" : h.split(".").slice(-2).join("."),
+        official: s.publisher === "Curated directory" || officialDomains.some((d) => h === d || h.endsWith("." + d)),
+        checkedAt: s.checkedAt,
+      };
+    });
+  const evidence = evidenceQuality({
+    live: items.some(counted),
+    simulated: mode === "simulated",
+    sources: liveSources,
+    curated: !!employer,
+    ambiguous: ambiguous && website.origin === "live",
+    expired: items.filter((i) => counted(i) && i.status === "expired").length,
+    conflicts: conflicts.length,
+    complete: !incomplete,
+  });
 
   const top = concerns[0];
   const strongest = top
     ? top.claim + (top.excerpt ? " Evidence: “" + top.excerpt.slice(0, 90) + "”" : "")
     : conflicts[0]
       ? conflicts[0].claim
-      : scan.concernLevel === "No major warning signs detected"
+      : concern === "No major warning signs detected"
         ? "No material warning in " + coverage.completed + " completed checks."
         : "Too little information for a meaningful assessment.";
-  const careersKnown =
-    !!employer?.careersUrl || (item("careers").status === "matched" && item("careers").origin === "live");
+  const careersKnown = !!employer?.careersUrl || (item("careers").status === "matched" && counted(item("careers")));
   const nextAction =
     top && (top.severity === "critical" || top.severity === "high")
       ? top.nextAction!
-      : conflicts.some((o) => o.section === "contact")
-        ? "Contact the employer through its official website before replying."
-        : top?.nextAction
-          ? top.nextAction
-          : careersKnown
-            ? "Open the employer’s official careers page and confirm the vacancy before sharing documents."
-            : "Find the employer’s official careers page independently and confirm the vacancy before sharing documents.";
+      : ambiguous
+        ? "Confirm which organisation sent this before replying. Several use this name."
+        : conflicts.some((o) => o.section === "contact")
+          ? "Contact the employer through its official website before replying."
+          : top?.nextAction
+            ? top.nextAction
+            : careersKnown
+              ? "Open the employer’s official careers page and confirm the vacancy before sharing documents."
+              : "Find the employer’s official careers page independently and confirm the vacancy before sharing documents.";
 
   // The five report questions, each answered independently.
   const presence = (() => {
+    if (ambiguous) return { answer: "Unclear. Several organisations use this name.", tone: "warn" as Tone };
     const found = (["website", "profiles"] as const).map(item).filter((i) => i.status === "matched");
-    if (found.some((i) => i.origin === "live"))
+    if (found.some(counted))
       return { answer: "Yes. " + found.map((i) => i.label.toLowerCase()).join(" and ") + " found.", tone: "good" as Tone };
-    if (employer)
-      return { answer: "Listed in the curated directory (reviewed " + employer.lastReviewedAt + ").", tone: "good" as Tone };
-    if (found.length)
-      return { answer: "Simulated result only. Not verified.", tone: "unknown" as Tone };
-    if (item("website").status === "no match" && item("website").origin === "live")
+    if (employer) return { answer: "Listed in the curated directory (reviewed " + employer.lastReviewedAt + ").", tone: "good" as Tone };
+    if (found.length) return { answer: "Simulated result only. Not verified.", tone: "unknown" as Tone };
+    if (website.status === "no match" && counted(website))
       return { answer: "Not found in checked sources. Absence alone is not a warning.", tone: "unknown" as Tone };
     return { answer: "Not checked.", tone: "unknown" as Tone };
   })();
   const listing = item("listings");
+  const best = listing.groups[0];
   const vacancy =
-    listing.status === "matched" && listing.origin === "live"
-      ? { answer: "Corroborated by " + listing.sources.length + " listing copies, counted as one source.", tone: "good" as Tone }
+    listing.status === "matched" && counted(listing)
+      ? {
+          answer:
+            "Corroborated by " + (best ? best.copies.length + " cop" + (best.copies.length === 1 ? "y" : "ies") + " of one listing" : "a listing") +
+            (best?.copies.some((c) => c.official) ? ", including the employer’s own site." : ". The publisher is not confirmed as the employer."),
+          tone: "good" as Tone,
+        }
       : listing.status === "matched"
         ? { answer: "Simulated result only. Remains unconfirmed.", tone: "unknown" as Tone }
-        : listing.status === "no match"
-          ? { answer: "Not found in checked sources. Remains unconfirmed.", tone: "unknown" as Tone }
-          : { answer: "Not checked. Remains unconfirmed.", tone: "unknown" as Tone };
-  const contactConcern = observations.find((o) => o.section === "contact" && o.kind === "concern");
+        : listing.status === "conflicting"
+          ? { answer: "A similar listing exists in another city. Remains unconfirmed.", tone: "warn" as Tone }
+          : listing.status === "expired"
+            ? { answer: "Only closed or old listings found. Remains unconfirmed.", tone: "warn" as Tone }
+            : listing.status === "no match"
+              ? { answer: "Not found in checked sources. Remains unconfirmed.", tone: "unknown" as Tone }
+              : { answer: "Not checked. Remains unconfirmed.", tone: "unknown" as Tone };
+  const contactConcern = observations.find((o) => o.section === "contact" && o.kind === "concern" && counts(o));
   const contactMatch = observations.find((o) => o.id === "contact:domain-match");
   const channel = contactConcern
-    ? { answer: "No. " + contactConcern.excerpt + " does not match published hiring guidance.", tone: "bad" as Tone, refs: [contactConcern.id] }
+    ? { answer: "No. " + (contactConcern.excerpt ? contactConcern.excerpt + " · " : "") + contactConcern.status + ".", tone: "bad" as Tone, refs: [contactConcern.id] }
     : contactMatch
       ? { answer: "The address matches a published hiring domain.", tone: "good" as Tone, refs: [contactMatch.id] }
       : item("contact").status === "conflicting"
@@ -432,75 +511,64 @@ export function buildReport(
     { question: "What should I do next?", answer: nextAction, tone: urgent.length ? "bad" : "warn", refs: top ? [top.id] : [] },
   ];
 
-  // Comparisons. A match needs both values. Missing values stay unknown.
-  const listingValue = (prefix: string) =>
-    listing.values.find((v) => v.startsWith(prefix + ":"))?.slice(prefix.length + 1) ?? "";
+  // Comparisons (Phase 15). A match needs both values.
   const ran = research.state !== "pending" && !!response;
-  const sim = (i: ResearchItem) => i.origin === "simulated";
-  const compareValues = (
-    id: Comparison["id"],
-    label: string,
-    advertised: string,
-    sourcedValues: string[],
-    from: ResearchItem,
-    note: string,
-  ): Comparison => {
-    const sourced = sourcedValues.join(", ");
-    const both = !!advertised && !!sourced;
-    const same = both && sourcedValues.some((v) => v.toLowerCase() === advertised.toLowerCase());
+  const sourcedText = (vals: string[], from: ResearchItem) => vals.join(", ") || (ran && from.origin ? "Unknown" : "Not checked");
+  const offices = item("offices");
+  const officeCities = offices.status === "matched" ? offices.values.map(canonicalCity) : [];
+  const listingCity = values(listing, "location")[0] ?? best?.city ?? "";
+  const place = (details.locality ? details.locality + ", " : "") + details.city;
+  const locationRow = (id: "location" | "listingLocation", label: string, sourced: string[], from: ResearchItem): Comparison => {
+    const s = sourcedText(sourced, from);
+    if (details.workMode === "Remote")
+      return { id, label, advertised: "Remote", sourced: s, result: "Not applicable", tone: "unknown", simulated: from.origin === "simulated", note: "City comparison does not apply to a remote role." };
+    const both = !!details.city && !!sourced.length;
+    const same = both && sourced.some((c) => c.toLowerCase() === details.city.toLowerCase());
     return {
       id,
       label,
-      advertised: advertised || "Not stated",
-      sourced: sourced || (ran && from.origin ? "Unknown" : "Not checked"),
-      result: !both ? "Unknown" : same ? "Match" : "Different",
-      tone: !both ? "unknown" : same ? "good" : "warn",
-      simulated: sim(from),
+      advertised: place || "Not stated",
+      sourced: s,
+      result: !both ? "Unknown" : same ? "Match" : details.clientSite ? "Different (client site)" : "Different",
+      tone: !both ? "unknown" : same ? "good" : details.clientSite ? "unknown" : "warn",
+      simulated: from.origin === "simulated",
       note: !both
         ? "A comparison needs both values."
         : same
           ? "Values agree. This does not confirm the vacancy."
-          : note,
+          : details.clientSite
+            ? "The posting mentions a client site, so a different city is expected."
+            : id === "location"
+              ? "Not a listed office. It may be another office or a client site. Ask the employer."
+              : "The listing names a different city. Ask the employer which is correct.",
     };
   };
-  const offices = item("offices");
-  const emails = [...new Set(fields.Email ?? [])];
-  const phones = [...new Set(fields.Phone ?? [])];
-  const official = employer?.officialDomains.length
-    ? employer.officialDomains.map((d) => "@" + d)
-    : item("contact").values.map((d) => "@" + d);
-  const personal = emails.some((e) => personalDomains.test(e.split("@")[1] ?? ""));
+  const listedMode = values(listing, "mode")[0] ?? "";
+  const advertisedExp = parseExperience(details.experience);
+  const listedExp = parseExperience(values(listing, "experience")[0] ?? "");
+  const contactResult =
+    contactConcern?.status ?? (contactMatch ? "Match" : contacts.official.domains.length && contacts.emails.length ? "Not compared" : "Unknown");
   const comparisons: Comparison[] = [
-    compareValues(
-      "location",
-      "Location",
-      details.city,
-      listingValue("location") ? [listingValue("location")] : offices.values,
-      listingValue("location") ? listing : offices,
-      "Different city. This may be another office or a client site. Ask the employer directly.",
-    ),
-    compareValues(
-      "workMode",
-      "Work mode",
-      details.workMode,
-      listingValue("mode") ? [listingValue("mode")] : [],
-      listing,
-      "The listing states a different work mode.",
-    ),
+    locationRow("location", "Location vs employer offices", officeCities, offices),
+    locationRow("listingLocation", "Location vs vacancy listings", listingCity ? [listingCity] : [], listing),
+    {
+      id: "workMode",
+      label: "Work mode",
+      advertised: (details.workMode || "Not stated") + (details.relocation ? " · " + details.relocation : ""),
+      sourced: listedMode || sourcedText([], listing),
+      result: details.workMode && listedMode ? (details.workMode === listedMode ? "Match" : "Different") : "Unknown",
+      tone: details.workMode && listedMode ? (details.workMode === listedMode ? "good" : "warn") : "unknown",
+      simulated: listing.origin === "simulated",
+      note: details.workMode && listedMode ? (details.workMode === listedMode ? "Values agree." : "The listing states a different work mode.") : "A comparison needs both values.",
+    },
     {
       id: "contact",
       label: "Contact",
-      advertised: [...emails.map(mask), ...phones.map(mask)].join(", ") || "None provided",
-      sourced: official.join(", ") || (ran ? "Unknown" : "Not checked"),
-      result: contactConcern
-        ? personal
-          ? "Personal mailbox"
-          : "Different"
-        : contactMatch
-          ? "Match"
-          : "Unknown",
+      advertised: [...contacts.emails.map((e) => e.masked), ...contacts.phones.map((p) => p.masked)].join(", ") || "None provided",
+      sourced: contacts.official.domains.map((d) => "@" + d).join(", ") || (ran ? "Unknown" : "Not checked"),
+      result: contactResult,
       tone: contactConcern ? "bad" : contactMatch ? "good" : "unknown",
-      simulated: !employer?.officialDomains.length && sim(item("contact")),
+      simulated: contacts.official.source === "simulated",
       note: contactConcern
         ? "Reply only through the employer’s official channel."
         : "A matching domain does not confirm the recruiter. Phone numbers cannot be verified automatically.",
@@ -509,26 +577,44 @@ export function buildReport(
       id: "salary",
       label: "Salary",
       advertised: details.salary || "Undisclosed",
-      sourced: "Not checked",
+      sourced: "No licensed market data",
       result: details.salary ? "Disclosed" : "Undisclosed",
       tone: "unknown",
       simulated: false,
-      note: "Missing pay is common and is not a warning by itself. Market context needs dated, comparable sources.",
+      note: "Missing or unusual pay is not evidence of fraud. Market comparison needs dated, licensed data for the same city and seniority, which is not configured.",
     },
-    compareValues(
-      "experience",
-      "Experience",
-      details.experience,
-      listingValue("experience") ? [listingValue("experience")] : [],
-      listing,
-      "The listing asks for different experience.",
-    ),
+    {
+      id: "experience",
+      label: "Experience",
+      advertised: details.experience || "Not stated",
+      sourced: listedExp?.text || sourcedText([], listing),
+      result: advertisedExp && listedExp ? (experienceOverlaps(advertisedExp, listedExp) ? "Match" : "Different") : "Unknown",
+      tone: advertisedExp && listedExp ? (experienceOverlaps(advertisedExp, listedExp) ? "good" : "warn") : "unknown",
+      simulated: listing.origin === "simulated",
+      note: advertisedExp && listedExp
+        ? experienceOverlaps(advertisedExp, listedExp) ? "Ranges overlap." : "The listing asks for different experience."
+        : "A comparison needs both values.",
+    },
   ];
+
+  // Summary (Phase 16): local and cited. No AI in this build.
+  const summary = chooseSummary({
+    concern,
+    strongest,
+    nextAction,
+    observations,
+    unconfirmed: [
+      "recruiter authority",
+      ...(vacancy.tone === "good" ? [] : ["the vacancy"]),
+      ...(presence.tone === "good" ? [] : ["the employer’s public presence"]),
+    ],
+  });
 
   return {
     id: scan.id,
     scan,
-    concern: scan.concernLevel,
+    policyVersion,
+    concern,
     strongest,
     nextAction,
     coverage,
@@ -542,14 +628,51 @@ export function buildReport(
     groups,
     checks: Object.entries(checks).map(([label, s]) => {
       const r = items.find((i) => i.label === label);
-      return {
-        label,
-        status: r
-          ? statusText(r.status) + (r.origin === "simulated" ? " (simulated)" : "")
-          : s,
-      };
+      return { label, status: r ? statusText(r.status) + (r.origin === "simulated" ? " (simulated)" : "") : s };
     }),
     details,
+    contacts,
+    facts,
+    summary,
     employer,
   };
+}
+
+// Redacted summary for the tracker timeline: counts and labels only.
+export function trackerSummary(r: DeepScanReport): DeepScanSummary {
+  return {
+    coverage: r.coverage.completed + " of " + r.coverage.applicable + " checks",
+    evidence: r.evidence.label,
+    research: r.research.state === "complete" ? "Research complete" : r.research.state === "pending" ? "Research pending" : "Deep Scan incomplete",
+    policy: r.policyVersion,
+  };
+}
+
+// The tracker stores rule IDs. Report-level concerns (messaging-only,
+// researched domain mismatch, conflicting sources) are added so the timeline
+// follows the same decision as the report.
+export function trackerResult(r: DeepScanReport): ScanResult {
+  const have = new Set(r.scan.findings.map((f) => f.ruleId));
+  const extra: Finding[] = [];
+  for (const o of r.observations) {
+    if (!o.ruleId || have.has(o.ruleId) || o.origin === "simulated") continue;
+    if (o.kind !== "concern" && !(o.kind === "conflict" && o.origin === "live")) continue;
+    const [category, explanation, recommendedAction] = catalog.rules[o.ruleId as keyof typeof catalog.rules];
+    have.add(o.ruleId);
+    extra.push({
+      id: crypto.randomUUID(),
+      ruleId: o.ruleId,
+      category,
+      severity: "moderate",
+      status: "concern",
+      evidenceExcerpt: o.excerpt ?? "",
+      start: 0,
+      end: 0,
+      sourceType: o.sourceType === "public research" ? "curated official source" : o.sourceType,
+      explanation,
+      recommendedAction,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  return { ...r.scan, concernLevel: r.concern, rulesVersion: r.scan.rulesVersion + " · policy " + r.policyVersion, findings: [...r.scan.findings, ...extra] };
 }

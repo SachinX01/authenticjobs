@@ -12,7 +12,8 @@ All six modules are connected. The [pilot report](pilot/REPORT.md) contains the 
 | 8D · Release | Build packaged, decision recorded | Pilot review, explicit approval and an authorized Firebase target |
 | 9 · Maintenance | Directory expanded to 25 | Recurring source review and optional language evaluations |
 | 10–11 · Deep Scan report and research endpoint | Complete with simulated research | Live provider, budget and hosting target approval |
-| 12–19 · [Detailed investigation reports](#next-development-cycle--detailed-investigation-reports) | Planned | Start with Phase 12 employer research once a provider is approved |
+| 12–17 · Employer, vacancy, contact and comparison research, summaries and policy | Complete with live Tavily research | Pilot evaluation of accuracy on independently labeled cases |
+| 18–19 · Personalized actions, recovery, evaluation and release | Complete. Release decision: hold | Independent cases, screen-reader walkthrough, named host and explicit approval |
 
 ## Phase 8A — Assessment and employer selection
 
@@ -61,7 +62,7 @@ All six modules are connected. The [pilot report](pilot/REPORT.md) contains the 
 
 ## Next development cycle — Detailed investigation reports
 
-**Phases 10–11 are complete with simulated research. Next is Phase 12.** Phases 12–19 are planned work. They do not change the current release decision or authorize paid services, external data sharing or deployment.
+**Phases 10–19 are complete. The release decision is hold.** Public deployment waits on the open Phase 8 items. They do not change the current release decision or authorize paid services, external data sharing or deployment.
 
 Use the [14 reference screenshots and design notes](references/results/README.md) for layout and information hierarchy. Keep the original PNGs out of Git, public assets, test fixtures and demos because they include contact details. Use fictional cases for development. The screenshots are not verified research.
 
@@ -143,98 +144,124 @@ Candidates to evaluate in Phase 11 include Node.js with Express on Firebase Func
   | Provider | `tavily` ([adapter](server/tavily.ts)): three basic searches per scan (presence, fraud alerts and press, listings on known job boards). `simulated`: fictional `.example` fixtures. Any other value refuses to run |
   | Links shown | Curated directory domains, the employer domain found by name match, and known profile, job-board, ATS, news and government hosts |
   | Allowed fields | `requestId`, `employer` (required), `role`, `city`, `vacancyId`. Unknown keys and values that look like an email, URL, phone, Aadhaar or credential are rejected |
-  | Quotas and caps | 10 requests per minute per IP, 6 provider calls per scan, monthly cap off (`RESEARCH_MONTHLY_CALLS`). Paid providers also need `RESEARCH_PAID_CALLS=enabled` and a monthly cap |
+  | Quotas and caps | 10 requests per minute per IP and 6 provider calls per scan. The monthly cap is off by default (`RESEARCH_MONTHLY_CALLS`). Tavily counts as paid, so it also needs `RESEARCH_PAID_CALLS=enabled` and a monthly cap |
   | Retention | Public employer facts and monthly usage are saved to `.cache/research.json` (ignored by Git), with check dates and a 7-day expiry. Vacancy results are not cached. Request bodies and keys are never logged |
   | Demo cap | `RESEARCH_MONTHLY_CALLS=600` provider calls, which is at most 600 Tavily credits |
   | Fallback | Timeout or provider failure returns unavailable checks or dated expired facts, marked incomplete. Quota returns 429. The browser shows Deep Scan incomplete with retry |
 
-- [x] Added the [research endpoint](server/handler.ts) (`POST /api/research`) with a [shared schema](src/domain/research.ts), environment-only keys, a provider host allowlist, removal of links to unapproved hosts, cancellation, an 8 s provider timeout, a 2 KB body limit, origin checks, rate limits and per-scan and monthly caps. Providers call only fixed APIs. No arbitrary URL fetching. The [server](server/index.mjs) listens on loopback.
+- [x] Added the [research endpoint](server/handler.ts) (`POST /api/research`) with a [shared schema](src/domain/research.ts), environment-only keys, a provider host allowlist, removal of links to unapproved hosts, cancellation, a provider timeout (8 s by default, 15 s in the demo `.env.local`), a 2 KB body limit, origin checks, rate limits and per-scan and monthly caps. Providers call only fixed APIs. No arbitrary URL fetching. The [server](server/index.mjs) listens on loopback.
 - [x] Added a consent preview showing the exact JSON payload and its destinations. Users can edit, send, continue without research, or decline and return to review. The AI choice is separate, shown off and disabled, because AI is unimplemented. Only public employer facts are cached. Logs record status, timing and counts only. No analytics.
 - [x] All seven research statuses are distinct. Only live matched, no-match and conflicting results count as completed checks. Simulated, unavailable, expired and not-checked results stay unknown in the denominator. Not applicable is excluded.
 
 **Exit check — passed 27 December 2026.** [Research tests](tests/research.test.ts) and the Deep Scan browser test inspect payloads. Declining or continuing without research sends no request. The sent body contains only the five allowed keys and no contact values. Cancellation, offline and quota each produce Deep Scan incomplete with Retry, and retrying updates the same report (one `h1`). The server log does not contain submitted fields.
 
-**Phase 10–11 verification, 27 December 2026** — 70 unit tests, lint, type checking and the production build passed. `npm run test:preview` (browser, journeys, files, accessibility) and `npm run test:deepscan` passed in Edge. The default static build has research off and reports “Public research is not available in this build”, so its network behavior is unchanged. Hosting the endpoint needs a Firebase Functions or Cloud Run target and a `/api/**` rewrite, which are not configured. Because `dist/` changed, the Phase 8D archive and SHA-256 no longer match the source. Repackage only after release review.
+**Phase 10–11 verification, 27 December 2026** — 75 unit tests (including Tavily mapping with recorded-style responses), lint, type checking and both builds passed. `npm run test:preview` (browser, journeys, files, accessibility) and `npm run test:deepscan` passed in Edge. The default static build has research off and reports “Public research is not available in this build”, so its network behavior is unchanged. Because `dist/` changed, the Phase 8D archive and SHA-256 no longer match the source. Repackage only after release review.
+
+**Live Tavily check, 27 December 2026** — ran `npm run demo` against the real Tavily API.
+- *Infosys, Systems Engineer, Pune:* complete in 1.6 s. Website, careers page, fraud notice, hiring domain and listings on four job boards matched. Profiles, press, platform and offices had no match.
+- *Conviction HR, Talent Acquisition Specialist, Mumbai:* complete in 1.3 s. Website, careers page, LinkedIn profile and listings matched. The office city came back as New Delhi, a likely false match from search snippets, so the Phase 15 location comparison needs care.
+- *Repeat of Infosys without a role:* served from cache with 0 credits. The cache survived in `.cache/research.json`.
+- *Browser report for a synthetic Infosys message with a Gmail contact and a fee:* High concern, 17 of 20 applicable checks completed, evidence quality Good, no Simulated badges, live links to infosys.com. Contact showed “Personal mailbox”, masked, against `@infosys.com`. The payload held only `requestId` and `employer`.
+- *Credits:* 9 used. 591 calls remain under the demo cap.
+- *Open items:* evidence quality rates the sources only. “Good” can appear next to High concern, and Phase 17 will define that combination. Production hosting is not yet chosen. The single-server mode (`npm run build:demo`, `npm start`) runs on any Node 26 host.
 
 ## Phase 12 — Research employers and official channels
 
-*Requires Phase 11. Start with the [25 curated records](src/data/employers.json).*
+*Built on the [25 curated records](src/data/employers.json), the [Tavily adapter](server/tavily.ts) and the [directory helpers](src/services/directory.ts).*
 
-- [ ] Resolve aliases and similarly named companies. Ask for confirmation where ambiguous. Discover official websites, careers pages, published hiring domains, fee policies, offer validation channels and applicant tracking systems.
-- [ ] Compare permitted public profiles, company history, press coverage and official fraud advisories. Record the source, scope, checked date and limits of any search. Distinguish public allegations from verified notices.
-- [ ] Treat reviews, domain age and a large public footprint as context. Never use missing reports as proof of safety or infer recruiter authority from company existence.
+- [x] Aliases resolve exactly (TCS → Tata Consultancy Services). Similar directory names such as “Tata”, “Mahindra” and “Reliance” show a “Which employer do you mean?” choice. Nothing is sent until the user picks one. For unlisted employers, several partial-name domains count as ambiguous: the website check is Conflicting and lists the candidates. One brand on two domains (`.in` and `.com`) is not ambiguous. Research finds the official website, careers page, hiring domain, fee policy (curated or from a verified notice), offer validation route (curated notes) and applicant tracking system.
+- [x] Profiles, press and fraud alerts each carry their source, scope (“Tavily web search · … · top 8 results · date”), checked date and limits. A fraud warning on the employer’s own site or a government site is a **Verified notice**. Other pages are **Public allegations (unverified)**. Allegations never change the concern level.
+- [x] Reviews, press, footprint and RDAP domain registration dates are labeled as context. Domain age is fetched only for a confirmed employer domain, never for a submitted address. Missing reports are described as not establishing safety. Recruiter authority is always unconfirmed.
 
-**Exit check** — Demonstrate a known employer, two similar names and an unlisted business. Each factual assertion links to evidence or remains unknown.
+**Exit check — passed 27 December 2026.** [Phase tests](tests/phases.test.ts) cover a known employer (TCS), similar names (Tata, Mahindra), an unlisted business, ambiguous and single-brand domains, verified notices versus allegations, and one test asserting that every supporting or conflicting research observation has a source. The browser test confirms that the Tata choice blocks sending until resolved. Live check: TCS, Infosys and Conviction HR returned their curated or official websites and RDAP dates (1997, 1992, 2014). An unrelated “Northwind Talent Solutions” no longer picks up other companies’ pages.
 
 ## Phase 13 — Match vacancies across platforms
 
-*Requires Phase 12 employer confirmation.*
+*Built on the [listing classifier](src/domain/listings.ts), which the live and simulated providers share.*
 
-- [ ] Compare title, vacancy ID, employer, location, dates and description against official careers listings and permitted job-board sources. Assess availability for Naukri, LinkedIn Jobs, Indeed, Shine and other authorized providers.
-- [ ] Separate exact, partial, expired, conflicting and unavailable listings. Group syndicated copies. Show platform links and short explanations of matching fields.
-- [ ] Claim official posting ownership only with publisher evidence. A role missing from a searchable portal or generic application form remains unconfirmed. Do not scrape restricted sites or bypass login or CAPTCHA.
+- [x] Listing search covers Naukri, LinkedIn Jobs, Indeed, Shine, foundit, Glassdoor, Instahyre, apna, Internshala, applicant tracking systems and the employer’s own site. It compares employer, title, vacancy ID, city, dates and closed wording. Each platform shows whether a copy was found.
+- [x] Listings are grouped into underlying vacancies, labeled Exact match, Partial match, Closed or old, or Different city. A failed search shows Unavailable. Each group lists its matching fields, differences and platform links.
+- [x] A copy is marked “Employer’s own site” only when it is on the confirmed employer domain. Job-board copies say the publisher is not confirmed. Personal profiles (`linkedin.com/in/…`) and company pages are never treated as listings. Only Tavily’s index is searched. No scraping, login or CAPTCHA.
 
-**Exit check** — Three copies of one listing count as one underlying source. A similar title in another city, an inaccessible board and a completed search with no match produce different results.
+**Exit check — passed.** Three copies of one listing form one group with three copies (“One underlying listing across 3 copies”). A similar title in Pune for a Mumbai posting is Conflicting. A board search error is Unavailable while employer checks still complete. A completed search with no match is “No match”. These are tested in the classifier, the Tavily adapter and the browser test, which uses three simulated boards.
 
 ## Phase 14 — Compare recruiters, contacts and domains
 
-*Requires Phase 12. Can proceed alongside vacancy matching.*
+*Built on the [contact module](src/domain/contacts.ts), which runs in the browser only.*
 
-- [ ] Compare submitted and published contact details locally. Show hiring email domains, look-alikes, personal email, phone information, messaging-only requests and the official application route. Mask personal values by default.
-- [ ] Distinguish a domain match from recruiter authorization. Keep I4C lookup manual and dated outcomes user-reported. Never look up private identifiers automatically.
-- [ ] Group overlapping email warnings into one finding. Use permitted domain or reputation information only for confirmed public employer domains and disclose its limits.
+- [x] Each submitted email is compared locally with the published hiring domain (curated, or from the employer’s own site in live research). The result is Matches published domain, Look-alike domain, Personal mailbox, Different domain or Not compared. Phones show their type and a note that ownership cannot be verified. Messaging-only contact is flagged. The official application route is shown. All values are masked.
+- [x] A domain match always states that it does not confirm the sender or the recruiter’s authority. The I4C lookup stays manual with user-reported, dated outcomes. No private identifier is sent anywhere.
+- [x] Every warning about one address is grouped into a single contact finding. Simulated domains are displayed but never produce findings. RDAP is queried only for confirmed employer domains, and its limits are stated.
 
-**Exit check** — A personal mailbox creates one explainable concern. Neither a personal mailbox nor an unlisted role proves impersonation. A matching domain leaves recruiter authority unconfirmed.
+**Exit check — passed.** A personal mailbox, even repeated three times, produces one concern whose limitation says it does not prove impersonation. A matching domain leaves the recruiter unconfirmed. An unlisted role (no listing match) does not raise the concern level.
 
 ## Phase 15 — Compare location, salary and experience
 
-*Requires Phase 13 listing evidence.*
+*Built on the [pay and experience module](src/domain/salary.ts) and an editable “Job details” panel on the review screen.*
 
-- [ ] Extract editable role, experience, city, locality, remote, hybrid or on-site status and relocation terms. Compare the submitted posting with employer offices and vacancy locations separately. Allow for client sites and remote roles.
-- [ ] Normalize INR, monthly and annual pay, LPA, ranges, incentives and experience. Show market context only from dated, licensed, comparable sources with geography and seniority.
-- [ ] Keep missing fields unknown. Avoid treating absent pay, an unusual salary or an unfamiliar office as conclusive evidence of fraud.
+- [x] Users can edit the detected role, vacancy ID, city, locality, experience, work mode and client-site flag. Relocation terms are shown. The posting location is compared separately with employer offices and with vacancy listings. Remote roles show Not applicable, and client-site roles show “Different (client site)” without a warning.
+- [x] Pay is normalized across ₹, Rs, INR, k, lakh, LPA, ranges, monthly and annual figures, and incentives (“₹25,000 a month” equals “3 LPA”). Fees and deposits are never read as salary. No licensed market data is configured, so the report shows “No licensed market data” rather than a comparison.
+- [x] Missing values stay Unknown or Undisclosed. The notes say that missing or unusual pay and an unfamiliar office are not evidence of fraud. Office cities count only near address words on official or profile pages.
 
-**Exit check** — Test missing locations, multiple offices, remote work, client-site hiring, undisclosed pay and equivalent monthly and annual amounts. Never show “Location match” without both values.
+**Exit check — passed.** Tests cover a missing location (Unknown), multiple offices (Match if any agrees), a different city, a client site, a remote role, undisclosed pay and equivalent monthly and annual amounts. No path shows Match without both values.
 
 ## Phase 16 — Generate evidence-based summaries
 
-*Requires the evidence produced in Phases 12–15. External AI remains optional.*
+*Built on the [summary module](src/domain/summary.ts).*
 
-- [ ] Generate a short local summary from structured findings. Cover supporting facts, key concerns, unanswered questions and the safest next action.
-- [ ] If AI is approved, send only minimized public evidence through the backend. Require structured output with source IDs. Treat retrieved text as untrusted and reject unsupported claims, inconsistent conclusions and invented citations.
-- [ ] Fall back to the local summary on refusal, timeout, invalid output or quota exhaustion. Do not allow AI to browse autonomously, change severity, contact anyone or submit reports.
+- [x] Each report opens with a rule-based summary: verdict, supporting facts, concerns, what is still unconfirmed and the next action. Claims cite numbered observations with their sources and dates. Simulated observations are never summarized.
+- [x] AI is not approved, so no AI call exists. `chooseSummary` sets the contract for any future AI output. It must be structured sentences with observation IDs, and it is rejected for invented citations, uncited claims, a changed concern level, unsupported conclusions (“impersonation confirmed”, “definitely genuine”) or contradictions.
+- [x] Any rejected or missing AI output falls back to the local summary. The validator gives AI no way to browse, change severity, contact anyone or file reports.
 
-**Exit check** — Every external claim is traceable. A summary cannot assert both confirmed impersonation and no evidence of impersonation. Deep Scan still produces a cited, rule-based summary without AI.
+**Exit check — passed.** Every cited ID exists, and each support or concern sentence has a citation. A summary claiming both “no evidence of impersonation” and impersonation is rejected. The local summary passes validation for high-concern, clean and sparse inputs and is shown with “No AI was used”.
 
 ## Phase 17 — Unify risk assessment and evidence quality
 
-*Requires the shared report and comparison results. AI is not a dependency.*
+*Built on the [decision module](src/domain/decision.ts), policy version 2.0. Rules catalog 1.5 adds messaging-only and conflicting-source entries for the tracker.*
 
-- [ ] Apply one versioned decision policy to results, recommendations and timeline updates. Deduplicate by underlying observation. Preserve critical requests despite positive company evidence or later clean scans.
-- [ ] Keep High concern, Caution, No major warning signs detected and Insufficient information. Explain coverage as evaluated checks divided by applicable checks. Unknowns stay in the denominator and inapplicable checks are excluded.
-- [ ] Define evidence quality from source authority, relevance, freshness, independence and agreement. Show reasons for a limited assessment. Defer numerical legitimacy and confidence scores unless independently validated.
+- [x] `decide()` now sets the level for the scanner, the Deep Scan report and every tracker timeline entry. Report-level concerns (messaging-only, a researched domain mismatch, conflicting live sources) are saved to the tracker as rule IDs, so the timeline matches the report. Credential requests and fees stay High concern regardless of positive company evidence. Later clean scans still cannot clear them.
+- [x] The four levels are unchanged. Coverage counts completed applicable checks. Unknowns stay in the denominator and not-applicable checks are excluded.
+- [x] Evidence quality (Limited, Moderate, Good) is built from authority, relevance, freshness, independence and agreement. Each dimension is shown, and the report explains that it rates sources, not the message. There are no numeric scores.
 
-**Exit check** — The same evidence produces consistent outcomes across sections. Test duplicate penalties, conflicting sources, incomplete verification and a real employer being impersonated in a fictional scenario.
+**Exit check — passed.** Tests check five scenarios. In each, the report, summary verdict and tracker show the same level. They also cover a repeated address that doesn’t escalate, conflicting live sources (Caution) versus simulated ones (no effect), and incomplete verification, which lowers coverage but leaves the decision unchanged. A fictional Infosys impersonation with a Gmail address, an Aadhaar request and urgency comes out High concern, with the recruiter unconfirmed and no claim that impersonation is confirmed.
+
+**Phase 12–17 verification, 27 December 2026** — 100 unit tests, lint, type checking, both builds, `npm run test:preview` and `npm run test:deepscan` (now with similar-name, grouped-listing, edited-details and summary checks in both themes) passed. Live Tavily runs used 30 counted calls in total, leaving 570 under the demo cap.
+- **Infosys impersonation:** High concern, 18 of 20 checks, Good evidence, verified notice, 1992 domain date and grouped job-board copies.
+- **Unlisted company with WhatsApp-only contact:** Caution, Limited evidence and “No match” on nine boards.
+
+Known limits: search snippets can name related entities (for example Infosys BPM), and title matching is word-based.
 
 ## Phase 18 — Personalize actions, recovery and tracking
 
-*Requires Phase 17.*
+*Built on the [ranked actions](src/domain/actions.ts), the [India recovery plan](src/domain/recovery.ts) and the [tracker](src/domain/tracker.ts).*
 
-- [ ] Rank a short list of actions by the user's stage, strongest unresolved risks and what they have already shared. Offer official application alternatives, Quick Check, prevention guidance and recovery.
-- [ ] Adapt “Already applied?” to India using reviewed guidance. Cover payment, documents, suspicious links and exposed credentials. Add two steps from [reference 04](references/results/04-recovery.png) that the current recovery plan lacks: stop replying and block the contact on every channel, and do not spend or forward money from an unexpected cheque or transfer requested back as a “refund” or equipment payment. Replace US identity steps with Aadhaar, PAN and bank guidance. Keep printable steps local and avoid automatic complaint filing.
-- [ ] Let users save a redacted summary to a new or existing job, compare later findings, revisit stale checks and start a new scan. Keep raw research responses and private identifiers out of history.
+- [x] The Actions card has an optional “Your situation” form: hiring stage, plus already paid, shared documents, clicked a link, shared a password or OTP, or received money to return. It stays on the page. Up to five actions are ranked in this order:
+  1. Recovery, if anything was paid or shared.
+  2. The strongest unresolved risks: credential request, fee, documents, contact and conflicting sources. A risk the user has already acted on is replaced by recovery.
+  3. A verification step for the hiring stage: apply, check the application, confirm the interview, validate the offer, or use the official onboarding portal.
+  4. Quick Check, for fee or document requests.
+  5. Prevention, when little else applies.
 
-**Exit check** — An initially ordinary interview followed by a deposit request escalates immediately. Repeated evidence appears once, and recovery takes priority when payment has already occurred.
+  Actions link to the official careers page, Quick Check or a preselected recovery plan.
+- [x] Recovery now has a sixth incident, “Received money and was asked to send some back”. It adds the two steps from reference 04: stop replying and block the contact on every channel, and do not spend or forward an unexpected cheque or transfer. Aadhaar steps (lock biometrics, check authentication history in myAadhaar) follow UIDAI guidance. PAN and bank steps (tell the bank, check the free annual credit report) follow the RBI circular. No US identity steps remain. The plan prints locally and nothing is filed automatically.
+- [x] Saving to a new or existing job stores the rule IDs from the shared decision and a redacted Deep Scan line: coverage, evidence quality, research state and policy version. No research text, links or identifiers are stored. The timeline shows new and repeated findings. Jobs whose last scan is older than 7 days show “checks may be out of date” with a Run a new Deep Scan button.
+
+**Exit check — passed 27 December 2026.** In the [phase tests](tests/phases.test.ts), an ordinary Infosys interview saved first is No major warning signs detected. Adding a deposit request makes it High concern immediately. Repeating the request marks fee and contact as Repeated and keeps one open fee finding. A later clean message does not clear it. When “I already paid” is ticked, recovery is the first action, and its first two steps are the bank and 1930. The browser test ticks “I already paid”, opens the recovery plan with Paid money preselected and checks that the step order is bank, 1930, then stop replying.
 
 ## Phase 19 — Evaluate and release the expanded report
 
-*Requires Phase 18 and the outstanding Phase 8 release checks.*
+*Evaluation in [pilot/REPORT.md](pilot/REPORT.md). Operations in the [README runbook](README.md#deep-scan-deployment-runbook).*
 
-- [ ] Extend the [pilot protocol](pilot/REPORT.md) with independently labeled Deep Scan cases covering both complete and interrupted research. Measure false reassurance, false alarms, missed warnings, source errors, duplicate listings, unknowns, unsupported summary claims and user comprehension.
-- [ ] Compare latency, API cost per scan, cache freshness and provider failures. Test both themes, keyboard and screen-reader navigation, print, mobile layouts, consent withdrawal, cancellation, missing provider credentials, export and deletion.
-- [ ] Run a clean build and regression suites. Document configuration, limits, monitoring and rollback. Confirm provider outages trigger the incomplete state and retry flow. Record the release decision, target and explicit approval before public deployment.
+- [x] Extended the pilot protocol for Deep Scan: labeled case format, complete, interrupted and research-off cases, the case types to include, comprehension questions and the screen-reader walkthrough. Added `npm run evaluate:deepscan`, which measures false reassurance, false alarms, missed warnings, source errors, duplicate listings, unknowns and unsupported summary claims. On the 14 developer-labeled cases it gives 14/14 decisions and zero on every error measure. **Independent labels and user comprehension are not yet measured.** They need reviewers and participants (see 8C).
+- [x] Measured live: 2.3–2.9 s per fresh scan, 3 Tavily credits, cached repeats at 0 credits that survive restarts, 7-day freshness, and 0 provider failures in 3 fresh runs. Tests cover light and dark themes, keyboard access to recovery, axe checks on every view, print, 360 px and 1280 px layouts, declining consent, cancellation, missing provider credentials (all checks Unavailable, incomplete with Retry), export and deletion. **A live screen-reader walkthrough is still open** (see 8B).
+- [x] A clean copy (`npm ci --offline` from the lockfile) passed lint, 106 unit tests, both builds and all three evaluations. `npm audit` found 0 vulnerabilities. The workspace passed `npm run test:preview` and `npm run test:deepscan`. The runbook documents configuration, limits, `GET /api/health`, log lines, measurement and rollback. Tests confirm that provider outages and timeouts produce the incomplete state with Retry. **Release decision recorded: hold public deployment.** No hosting target is named and no explicit approval exists.
 
-**Exit check** — Publish measured limitations and a release or hold decision. After an approved deployment, verify production headers, local assets, consent, provider limits and fallback before announcing availability.
+**Exit check — release decision published: hold.** Measured limitations are in the pilot report. A local hackathon demo with live research is supported (`npm run demo`). Public deployment needs:
+- independent Deep Scan cases and participant feedback (8C);
+- a live screen-reader walkthrough and checks of the rendered I4C forms (8B);
+- a named host and explicit approval recorded here (8D).
+
+After an approved deployment, check `/api/health`, the production headers, the OCR and PDF assets, the consent preview, the monthly cap and the simulated fallback before announcing it.
 
 ---
 

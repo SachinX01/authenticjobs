@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ShieldCheck,
@@ -22,8 +22,8 @@ import "./style.css";
 import { en } from "./i18n/en";
 import { Art } from "./components/Art";
 import { Directory, Quick, Entities } from "./pages/Tools";
-import { Report, Consent } from "./pages/Report";
-import { buildReport, extractDetails } from "./domain/report";
+import { Report, Consent, DetailsForm } from "./pages/Report";
+import { buildReport, extractDetails, trackerResult, trackerSummary, type Details } from "./domain/report";
 import {
   payload,
   researchConfigured,
@@ -100,9 +100,13 @@ function App() {
       vacancyId: "",
     });
   const pending = useRef<AbortController | undefined>(undefined);
+  // User corrections to the detected job details (Phase 15).
+  const [overrides, setOverrides] = useState<Partial<Details>>({});
+  // Incidents chosen in the report preselect the recovery plan.
+  const [recoveryInitial, setRecoveryInitial] = useState<number[]>([]);
   const report = useMemo(
-    () => result && buildReport(result, scanned, research),
-    [result, scanned, research],
+    () => result && buildReport(result, scanned, research, overrides),
+    [result, scanned, research, overrides],
   );
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -115,6 +119,7 @@ function App() {
     history.replaceState(null, "", "#" + paths[p]);
     setSaving(false);
     setConsenting(false);
+    setRecoveryInitial([]);
     setPage(p);
     fail("");
   }
@@ -141,6 +146,7 @@ function App() {
   function reset(mode = false, file = false) {
     stop();
     setConsented(false);
+    setOverrides({});
     record([]);
     setFileMode(file);
     setSource(undefined);
@@ -364,6 +370,12 @@ function App() {
                         />
                       </label>
                       <Entities fields={{ ...fields, Company: [] }} />
+                      {text.length <= limit && !url && (
+                        <DetailsForm
+                          details={{ ...extractDetails(text), ...overrides }}
+                          change={(d) => setOverrides({ ...overrides, ...d })}
+                        />
+                      )}
                     </>
                   )}
                   {error && <p role="alert">{error}</p>}
@@ -392,7 +404,7 @@ function App() {
                         save(next);
                         setScanned(text);
                         if (researchConfigured) {
-                          const d = extractDetails(text);
+                          const d = { ...extractDetails(text), ...overrides };
                           setFields({
                             employer: company.trim(),
                             role: d.role,
@@ -421,7 +433,9 @@ function App() {
           {page === 1 && <Directory initial={company} />}
           {page === 2 && <Quick />}
           {page === 6 && <Tracker done={() => go(6)} scan={() => reset()} />}
-          {page === 7 && <Recovery />}
+          {page === 7 && (
+            <Recovery key={recoveryInitial.join(",")} initial={recoveryInitial} />
+          )}
           {page === 3 && (
             <>
               <h1>Privacy & limits</h1>
@@ -450,7 +464,11 @@ function App() {
           {page === 5 && result && report && (
             <Report
               report={report}
-              onRecovery={() => go(7)}
+              onRecovery={(ids = []) => {
+                go(7);
+                setRecoveryInitial(ids);
+              }}
+              onQuick={() => go(2)}
               onRetry={consented ? () => start() : undefined}
               onCancel={() => {
                 stop();
@@ -477,7 +495,8 @@ function App() {
                   </div>
                   {saving && (
                     <Tracker
-                      result={result}
+                      result={report ? trackerResult(report) : result}
+                      summary={report ? trackerSummary(report) : undefined}
                       tasks={tasks}
                       done={() => {
                         go(6);

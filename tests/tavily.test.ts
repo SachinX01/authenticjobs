@@ -63,8 +63,9 @@ it("maps live results for a curated employer and keeps only approved links", asy
   expect(c.alerts.sources.map((s) => s.url)).toEqual(["https://www.tcs.com/careers/india/recruitment-fraud-alert"]);
   expect(c.contact.values).toEqual(["tcs.com"]);
   expect(c.listings.status).toBe("matched");
-  expect(c.listings.values).toEqual(["location:Pune"]);
-  expect(c.offices.values).toEqual(expect.arrayContaining(["Mumbai", "Pune"]));
+  expect(c.listings.values).toEqual(["location:Pune", "experience:3–5 years"]);
+  // Cities count only near address words: "Headquarters Mumbai", not "careers in Pune".
+  expect(c.offices.values).toEqual(["Mumbai"]);
   for (const check of body.checks)
     for (const s of check.sources) expect(s.url).not.toContain("scam-blog");
   expect(calls).toHaveLength(3);
@@ -79,7 +80,7 @@ it("identifies a likely official site for an unlisted employer but not look-alik
       ? []
       : [
           { title: "Northwind Talent jobs portal", url: "https://northwind-talent-jobs.com/apply", content: "Northwind Talent registration fee" },
-          { title: "Northwind Talent | Staffing", url: "https://www.northwindtalent.in/", content: "Northwind Talent Pvt Ltd, Mumbai. Write to careers@northwindtalent.in" },
+          { title: "Northwind Talent | Staffing", url: "https://www.northwindtalent.in/", content: "Northwind Talent Pvt Ltd. Head office located in Mumbai. Write to careers@northwindtalent.in" },
           { title: "Careers - Northwind Talent", url: "https://www.northwindtalent.in/careers", content: "Open roles" },
         ],
   );

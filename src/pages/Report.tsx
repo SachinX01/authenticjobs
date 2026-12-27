@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { similar } from "../services/directory";
 import {
   CheckCircle2,
   XCircle,
@@ -17,6 +18,7 @@ import {
   statusText,
   type Comparison,
   type DeepScanReport,
+  type Details,
   type Observation,
   type ResearchItem,
   type Tone,
@@ -30,6 +32,7 @@ import {
   type ResearchFields,
 } from "../services/research";
 import { en } from "../i18n/en";
+import { noSituation, rankActions, userStages, type Situation, type UserStage } from "../domain/actions";
 
 const icons = {
   matched: CheckCircle2,
@@ -202,19 +205,295 @@ function ComparisonCard({ c }: { c: Comparison }) {
   );
 }
 
+// Hide internal value prefixes (registered:, candidate:, site:) from cards.
+const shown = (values: string[]) => values.filter((v) => !/^[a-z]+:/.test(v));
+
+// Cited rule-based summary (Phase 16). Numbers point to the evidence list.
+function Summary({ r }: { r: DeepScanReport }) {
+  const cited = [...new Set(r.summary.sentences.flatMap((s) => s.cites))];
+  const obs = cited.map((id) => r.observations.find((o) => o.id === id)!).filter(Boolean);
+  return (
+    <section className="summary" aria-label="Summary">
+      <h3>Summary</h3>
+      {r.summary.sentences.map((s) => (
+        <p key={s.kind + s.text} className={"sum-" + s.kind}>
+          {s.text}
+          {s.cites.map((c) => (
+            <sup key={c}>
+              <a href={"#cite-" + anchor({ id: c } as Observation)}>[{cited.indexOf(c) + 1}]</a>
+            </sup>
+          ))}
+        </p>
+      ))}
+      {!!obs.length && (
+        <ol className="cites">
+          {obs.map((o) => (
+            <li key={o.id} id={"cite-" + anchor(o)}>
+              <small>
+                {o.claim} · {o.sourceType}
+                {o.date && " · " + o.date.slice(0, 10)}
+                {o.origin === "simulated" && " · simulated"}
+              </small>
+              <Sources sources={o.sources} origin={o.origin} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <small>Rule-based summary from the observations below. No AI was used.</small>
+    </section>
+  );
+}
+
+// Employer facts (Phase 12): fee policy, offer validation, domain age,
+// similar names and the nature of any fraud alerts.
+function Facts({ r }: { r: DeepScanReport }) {
+  const f = r.facts;
+  if (!f.feePolicy && !f.offerValidation && !f.registered && !f.candidates.length && !f.alert) return null;
+  return (
+    <article className="facts">
+      <h3>Official channels</h3>
+      <dl>
+        {!!f.candidates.length && (
+          <div>
+            <dt>Similar names</dt>
+            <dd>
+              Several organisations use this name: {f.candidates.join(", ")}. Confirm which one contacted you before
+              relying on any result.
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt>Fee policy</dt>
+          <dd>{f.feePolicy ? f.feePolicy.text + " (" + f.feePolicy.source + ")" : "Unknown. No published policy found."}</dd>
+        </div>
+        <div>
+          <dt>Offer validation</dt>
+          <dd>{f.offerValidation ?? "Unknown. Ask the employer’s HR team through its official website."}</dd>
+        </div>
+        {f.alert && (
+          <div>
+            <dt>Fraud alerts</dt>
+            <dd>
+              {f.alert === "notice"
+                ? "Verified notice from the employer or a government site."
+                : "Public allegations only. These are unverified reports, not notices from the employer."}
+            </dd>
+          </div>
+        )}
+        {f.registered && (
+          <div>
+            <dt>Domain registered</dt>
+            <dd>
+              {f.registered} (RDAP registry record). Domain age is context only and does not show that a recruiter
+              works there.
+            </dd>
+          </div>
+        )}
+      </dl>
+    </article>
+  );
+}
+
+const matchText = {
+  exact: "Exact match",
+  partial: "Partial match",
+  expired: "Closed or old",
+  conflicting: "Different city",
+} as const;
+// Vacancy listings grouped by underlying vacancy (Phase 13).
+function Listings({ r, item }: { r: DeepScanReport; item: ResearchItem }) {
+  return (
+    <article className="item listings">
+      <h3>
+        {item.label} {item.origin === "simulated" && <Simulated />}
+      </h3>
+      <Status status={item.status} />
+      {item.summary && <p>{item.summary}</p>}
+      {item.groups.map((g, i) => (
+        <section key={i} className="listing">
+          <p>
+            <ToneTag tone={g.match === "exact" || g.match === "partial" ? "good" : "warn"}>{matchText[g.match]}</ToneTag>{" "}
+            <strong>{g.title}</strong>
+            {g.city && " · " + g.city}
+          </p>
+          <small>
+            Matching fields: {g.matched.join(", ")}
+            {g.differences.length ? " · " + g.differences.join(" ") : ""}
+          </small>
+          <ul className="sources">
+            {g.copies.map((c) => (
+              <li key={c.url}>
+                {item.origin === "live" && linkable(c.url) ? (
+                  <a href={c.url} target="_blank" rel="noopener noreferrer">
+                    {c.platform} ↗
+                  </a>
+                ) : (
+                  <span>{c.platform}</span>
+                )}{" "}
+                <small>
+                  {c.official ? "Employer’s own site" : "Job-board copy · publisher not confirmed"}
+                  {c.publishedAt && " · " + c.publishedAt.slice(0, 16)}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {!!item.boards.length && (
+        <p>
+          <small>
+            Platforms checked:{" "}
+            {item.boards.map((b) => b.platform + (b.found ? " (found)" : "")).join(", ")}
+          </small>
+        </p>
+      )}
+      {item.scope && <small className="scope">{item.scope}</small>}
+      <small>
+        Vacancy · {r.details.role || "role not stated"}
+        {r.details.vacancyId && " · ID " + r.details.vacancyId}. A missing listing leaves the vacancy unconfirmed.
+        Copies on job boards do not show who posted them.
+      </small>
+    </article>
+  );
+}
+
+const verdictText = {
+  official: "Matches published domain",
+  "look-alike": "Look-alike domain",
+  "personal mailbox": "Personal mailbox",
+  "different domain": "Different domain",
+  unknown: "Not compared",
+} as const;
+// Contact comparison (Phase 14). Values are masked.
+function Contacts({ r }: { r: DeepScanReport }) {
+  const c = r.contacts;
+  return (
+    <article className="contacts">
+      <h3>Contact check</h3>
+      <p>
+        <small>
+          Published hiring domain:{" "}
+          {c.official.domains.length
+            ? c.official.domains.map((d) => "@" + d).join(", ") + " · " + c.official.source
+            : "unknown"}
+          {c.official.source === "simulated" && " (simulated, not used for findings)"}
+        </small>
+      </p>
+      {c.emails.map((e) => (
+        <p key={e.masked}>
+          <ToneTag tone={e.verdict === "official" ? "good" : e.verdict === "unknown" ? "unknown" : "bad"}>
+            {verdictText[e.verdict]}
+          </ToneTag>{" "}
+          {e.masked} · <small>{e.explanation}</small>
+        </p>
+      ))}
+      {c.phones.map((p) => (
+        <p key={p.masked}>
+          <ToneTag tone="unknown">{p.kind}</ToneTag> {p.masked} · <small>{p.note}</small>
+        </p>
+      ))}
+      {c.messagingOnly && (
+        <p>
+          <ToneTag tone="warn">Messaging only</ToneTag>{" "}
+          <small>The only contact route offered is a messaging app.</small>
+        </p>
+      )}
+      {!c.emails.length && !c.phones.length && !c.messagingOnly && <p>No contact details found in the submission.</p>}
+      <p>
+        <small>
+          Official application route:{" "}
+          {c.official.route ? (
+            c.official.route.url.startsWith("https://") && r.employer ? (
+              <Official href={c.official.route.url}>{c.official.route.label}</Official>
+            ) : (
+              c.official.route.label + " · " + host(c.official.route.url)
+            )
+          ) : (
+            "unknown. Find the careers page through a search you start yourself."
+          )}
+          . A matching domain never confirms that a recruiter is authorised.
+        </small>
+      </p>
+    </article>
+  );
+}
+
+// Personalized, ranked actions (Phase 18).
+function NextSteps({
+  r,
+  onRecovery,
+  onQuick,
+}: {
+  r: DeepScanReport;
+  onRecovery: (incidents?: number[]) => void;
+  onQuick?: () => void;
+}) {
+  const [s, set] = useState<Situation>(noSituation);
+  const actions = rankActions(r, s);
+  const flag = (key: Exclude<keyof Situation, "stage">, label: string) => (
+    <label>
+      <input type="checkbox" checked={s[key]} onChange={(e) => set({ ...s, [key]: e.target.checked })} /> {label}
+    </label>
+  );
+  return (
+    <section className="nextsteps" aria-labelledby="nextsteps">
+      <h3 id="nextsteps">Your next steps</h3>
+      <fieldset>
+        <legend>Your situation (optional, stays on this page)</legend>
+        <label>
+          Hiring stage
+          <select value={s.stage} onChange={(e) => set({ ...s, stage: e.target.value as UserStage })}>
+            {userStages.map((x) => (
+              <option key={x} value={x}>
+                {x[0].toUpperCase() + x.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flags">
+          {flag("paid", "I already paid")}
+          {flag("documents", "I shared documents")}
+          {flag("link", "I clicked a link")}
+          {flag("credentials", "I shared a password or OTP")}
+          {flag("receivedMoney", "They sent me money to return")}
+        </div>
+      </fieldset>
+      <ol className="ranked" aria-live="polite">
+        {actions.map((a) => (
+          <li key={a.id} className={"act-" + a.kind}>
+            <strong>{a.title}</strong>
+            <p>{a.detail}</p>
+            {a.target === "recovery" && (
+              <button className="primary" onClick={() => onRecovery(a.incidents)}>
+                Open recovery plan
+              </button>
+            )}
+            {a.target === "quick" && onQuick && <button onClick={onQuick}>Open Before You Pay / Share</button>}
+            {a.target === "careers" && r.employer && (
+              <Official href={r.employer.careersUrl}>{r.employer.name} careers</Official>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export function Report({
   report: r,
   onRetry,
   onCancel,
   onPreview,
   onRecovery,
+  onQuick,
   actions,
 }: {
   report: DeepScanReport;
   onRetry?: () => void;
   onCancel?: () => void;
   onPreview?: () => void;
-  onRecovery: () => void;
+  onRecovery: (incidents?: number[]) => void;
+  onQuick?: () => void;
   actions: ReactNode;
 }) {
   const research = r.research;
@@ -226,7 +505,9 @@ export function Report({
   return (
     <div className="report">
       <section className="decision" aria-labelledby="concern">
-        <small>DEEP SCAN · RULES {r.scan.rulesVersion}</small>
+        <small>
+          DEEP SCAN · RULES {r.scan.rulesVersion} · POLICY {r.policyVersion}
+        </small>
         <div role="status">
           <h1 id="concern">{r.concern}</h1>
         </div>
@@ -250,7 +531,11 @@ export function Report({
         </div>
         <p>
           <strong>Evidence quality · </strong>
-          {r.evidence.label}
+          {r.evidence.label}{" "}
+          <small>
+            Rates the sources about the employer and vacancy. It is separate
+            from the concern level.
+          </small>
         </p>
         <ul className="reasons">
           {r.evidence.reasons.map((x) => (
@@ -259,11 +544,24 @@ export function Report({
             </li>
           ))}
         </ul>
+        <details className="dims">
+          <summary>How evidence quality was assessed</summary>
+          <dl>
+            {r.evidence.dimensions.map((d) => (
+              <div key={d.name}>
+                <dt>
+                  {d.ok ? "✓" : "–"} {d.name}
+                </dt>
+                <dd>{d.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
         <p className="next">
           <strong>Next action · </strong>
           {r.nextAction}
         </p>
-        <button className="help" onClick={onRecovery}>
+        <button className="help" onClick={() => onRecovery()}>
           <LifeBuoy size={18} aria-hidden="true" />
           Already applied? Get recovery help
         </button>
@@ -320,6 +618,7 @@ export function Report({
         title="Research summary"
         subtitle="Five questions, supporting evidence, conflicts and unknowns"
       >
+        <Summary r={r} />
         <dl className="questions">
           {r.questions.map((q) => (
             <div key={q.question}>
@@ -359,6 +658,7 @@ export function Report({
             </Official>
           </article>
         )}
+        <Facts r={r} />
         <div className="grid">
           {employerItems.map((i) => (
             <article key={i.id} className="item">
@@ -367,24 +667,13 @@ export function Report({
               </h3>
               <Status status={i.status} />
               {i.summary && <p>{i.summary}</p>}
-              {!!i.values.length && <p>{i.values.join(", ")}</p>}
+              {!!shown(i.values).length && <p>{shown(i.values).join(", ")}</p>}
               <Sources sources={i.sources} origin={i.origin} />
+              {i.scope && <small className="scope">{i.scope}</small>}
             </article>
           ))}
         </div>
-        <article className="item">
-          <h3>
-            {listing.label} {listing.origin === "simulated" && <Simulated />}
-          </h3>
-          <Status status={listing.status} />
-          {listing.summary && <p>{listing.summary}</p>}
-          <Sources sources={listing.sources} origin={listing.origin} />
-          <small>
-            Vacancy · {r.details.role || "role not stated"}
-            {r.details.vacancyId && " · ID " + r.details.vacancyId}. A missing
-            listing leaves the vacancy unconfirmed.
-          </small>
-        </article>
+        <Listings r={r} item={listing} />
       </Card>
 
       <Card
@@ -396,6 +685,7 @@ export function Report({
             <ComparisonCard key={c.id} c={c} />
           ))}
         </div>
+        <Contacts r={r} />
       </Card>
 
       <Card
@@ -433,7 +723,8 @@ export function Report({
         </details>
       </Card>
 
-      <Card title="Actions" subtitle="Prevention, safer routes and recovery">
+      <Card title="Actions" subtitle="Ranked next steps, prevention, safer routes and recovery">
+        <NextSteps r={r} onRecovery={onRecovery} onQuick={onQuick} />
         <h3>Before you reply</h3>
         <ul className="plain">
           <li>
@@ -475,6 +766,61 @@ export function Report({
   );
 }
 
+// Editable job details used for comparisons and research (Phase 15).
+export function DetailsForm({
+  details,
+  change,
+}: {
+  details: Details;
+  change: (d: Partial<Details>) => void;
+}) {
+  const text = (key: "role" | "city" | "locality" | "experience" | "vacancyId", label: string) => (
+    <label>
+      {label}
+      <input value={details[key]} maxLength={80} onChange={(e) => change({ [key]: e.target.value })} />
+    </label>
+  );
+  return (
+    <details className="jobdetails" open>
+      <summary>Job details (detected, editable)</summary>
+      <small>Used only for comparisons. Leave a field empty if the posting does not state it.</small>
+      <div className="grid">
+        {text("role", "Role")}
+        {text("vacancyId", "Vacancy ID")}
+        {text("city", "City")}
+        {text("locality", "Locality")}
+        {text("experience", "Experience")}
+        <label>
+          Work mode
+          <select
+            value={details.workMode}
+            onChange={(e) => change({ workMode: e.target.value as Details["workMode"] })}
+          >
+            <option value="">Not stated</option>
+            <option>On-site</option>
+            <option>Hybrid</option>
+            <option>Remote</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={details.clientSite}
+          onChange={(e) => change({ clientSite: e.target.checked })}
+        />{" "}
+        Work is at a client site
+      </label>
+      <p>
+        <small>
+          Pay · {details.salary || "Undisclosed"}
+          {details.relocation && " · " + details.relocation}
+        </small>
+      </p>
+    </details>
+  );
+}
+
 export function Consent({
   fields,
   change,
@@ -488,6 +834,10 @@ export function Consent({
   skip: () => void;
   decline: () => void;
 }) {
+  // Similar names in the curated directory need confirmation first.
+  const [other, setOther] = useState("");
+  const matches = similar(fields.employer);
+  const ambiguous = matches.length > 0 && other !== fields.employer;
   const checked = payload(fields, crypto.randomUUID());
   const preview = checked.ok
     ? Object.fromEntries(
@@ -515,6 +865,30 @@ export function Consent({
       {input("employer", "Public employer name", "Required")}
       {!fields.employer.trim() && (
         <p role="alert">Enter the public employer name to research it.</p>
+      )}
+      {ambiguous && (
+        <fieldset className="choose">
+          <legend>Which employer do you mean?</legend>
+          <small>Several directory employers match “{fields.employer}”.</small>
+          {matches.map((e) => (
+            <label key={e.id}>
+              <input
+                type="radio"
+                name="employer-choice"
+                onChange={() => change({ ...fields, employer: e.name })}
+              />{" "}
+              {e.name}
+            </label>
+          ))}
+          <label>
+            <input
+              type="radio"
+              name="employer-choice"
+              onChange={() => setOther(fields.employer)}
+            />{" "}
+            A different company named “{fields.employer}”
+          </label>
+        </fieldset>
       )}
       {input("role", "Role", "Optional · helps match the vacancy")}
       {input("city", "City", "Optional")}
@@ -547,7 +921,7 @@ export function Consent({
         </small>
       </label>
       <div className="shortcuts">
-        <button className="primary" disabled={!checked.ok} onClick={send}>
+        <button className="primary" disabled={!checked.ok || ambiguous} onClick={send}>
           Send and run Deep Scan
         </button>
         <button onClick={skip}>Continue without public research</button>

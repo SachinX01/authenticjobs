@@ -183,3 +183,28 @@ it("reports research as not configured by default", async () => {
   expect(await runResearch({ requestId: id(), employer: "Northwind" }, new AbortController().signal, fetcher)).toMatchObject({ reason: "not configured" });
   expect(called).toBe(false);
 });
+
+it("reports health without private data and handles missing provider credentials", async () => {
+  const { selectProvider } = await import("../server/providers");
+  // RESEARCH_PROVIDER=tavily with no key: the live factory returns nothing.
+  const provider = selectProvider("tavily", 0, () => undefined);
+  const handle = createHandler(config({ RESEARCH_PROVIDER: "tavily", RESEARCH_PAID_CALLS: "enabled", RESEARCH_MONTHLY_CALLS: "600" }), provider, quiet);
+  const health = await (await handle(new Request("http://127.0.0.1:5173/api/health"), ip)).json();
+  expect(health).toMatchObject({ status: "ok", provider: "tavily", ready: false, monthlyUsed: 0 });
+  const body = await (await handle(post({ requestId: id(), employer: "Infosys" }), ip)).json();
+  expect(body).toMatchObject({ complete: false, reason: "unavailable" });
+  expect(body.checks.every((c: { status: string }) => c.status === "unavailable")).toBe(true);
+  vi.stubEnv("VITE_RESEARCH_URL", "/api/research");
+  const { runResearch } = await import("../src/services/research");
+  const outcome = await runResearch(
+    { requestId: id(), employer: "Infosys" },
+    new AbortController().signal,
+    (async (_: string, init: RequestInit) => handle(post(String(init.body)), ip)) as unknown as typeof fetch,
+  );
+  expect(outcome).toMatchObject({ state: "incomplete", reason: "unavailable" });
+  const ok = createHandler(config(), simulatedProvider(0), quiet);
+  await ok(post({ requestId: id(), employer: "Northwind Talent", role: "Analyst" }), ip);
+  const h2 = await (await ok(new Request("http://127.0.0.1:5173/api/health"), ip)).json();
+  expect(h2).toMatchObject({ ready: true, mode: "simulated", monthlyUsed: 3, cacheEntries: 1 });
+  expect(JSON.stringify(h2)).not.toMatch(/Northwind|Analyst/);
+});

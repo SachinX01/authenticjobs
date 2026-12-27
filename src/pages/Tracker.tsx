@@ -4,6 +4,7 @@ import type {
   ScanResult,
   Stage,
   VerificationTask,
+  DeepScanSummary,
 } from "../domain/types";
 import {
   append,
@@ -11,6 +12,8 @@ import {
   clean,
   openRules,
   rule,
+  stale,
+  lastScan,
   severe,
   stages,
   verify,
@@ -59,9 +62,11 @@ const value = (f: FormData, name: string) => clean(String(f.get(name) ?? ""));
 function Job({
   job,
   change,
+  rescan,
 }: {
   job: Opportunity;
   change: (job: Opportunity | string) => void;
+  rescan: () => void;
 }) {
   const pending = openRules(job);
   const [target, set] = useState("");
@@ -76,6 +81,12 @@ function Job({
       </h2>
       <h3>{job.currentConcern}</h3>
       <p>{pending.length} unresolved · Stage changes do not verify an offer.</p>
+      {stale(job) && (
+        <p className="stale">
+          Last scan {lastScan(job)!.createdAt.slice(0, 10)}. Employer and vacancy checks may be out of date.{" "}
+          <button onClick={rescan}>Run a new Deep Scan</button>
+        </p>
+      )}
       {pending.map((id) => (
         <p className={severe(id) ? "urgent" : ""} key={id}>
           <b>{rule(id)[0]}</b> · {rule(id)[2]}
@@ -186,6 +197,11 @@ function Job({
                   Scan alone · {e.scanConcern} · Rules {e.rulesVersion}
                 </small>
               )}
+              {e.deepScan && (
+                <small>
+                  Deep Scan · {e.deepScan.coverage} · Evidence {e.deepScan.evidence} · {e.deepScan.research}
+                </small>
+              )}
               {e.findingsSummary.map((id) => (
                 <div key={id}>
                   {e.repeated?.includes(id) ? "Repeated" : "New"} ·{" "}
@@ -216,11 +232,12 @@ function Job({
 }
 type Props = {
   result?: ScanResult;
+  summary?: DeepScanSummary;
   tasks?: VerificationTask[];
   done: () => void;
   scan: () => void;
 };
-export function Tracker({ result, tasks = [], done, scan }: Props) {
+export function Tracker({ result, summary, tasks = [], done, scan }: Props) {
   const [list, setList] = useState<Opportunity[]>(),
     [id, select] = useState(""),
     [error, fail] = useState(""),
@@ -279,6 +296,7 @@ export function Tracker({ result, tasks = [], done, scan }: Props) {
                       f.get("stage") as Stage,
                       result,
                       tasks,
+                      summary,
                     ),
                   );
                 } catch (err) {
@@ -355,7 +373,7 @@ export function Tracker({ result, tasks = [], done, scan }: Props) {
                 </>
               )}
               {list.map((j) => (
-                <Job key={j.id + j.updatedAt} job={j} change={update} />
+                <Job key={j.id + j.updatedAt} job={j} change={update} rescan={scan} />
               ))}
             </>
           )}

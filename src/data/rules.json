@@ -1,5 +1,5 @@
 ﻿{
-  "version": "1.4",
+  "version": "1.5",
   "limit": 30000,
   "rules": {
     "fee": [
@@ -41,6 +41,16 @@
       "Personal email",
       "A personal mailbox does not establish company affiliation.",
       "Ask for confirmation through an official channel."
+    ],
+    "messaging": [
+      "Messaging-only contact",
+      "The only contact route offered is a messaging app.",
+      "Ask for an official email address or apply through the employer’s careers page."
+    ],
+    "conflict": [
+      "Conflicting sources",
+      "Public sources disagree about the employer’s website, contact or vacancy location.",
+      "Confirm the details through the employer’s official website before replying."
     ]
   }
 }
