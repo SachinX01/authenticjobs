@@ -184,7 +184,6 @@ function Check({
                     Pause payment and verify through the employer’s official
                     contact.
                   </p>
-                  <a href="#employers">Find official employer contacts</a> ·{" "}
                   <a href="#recovery">Recovery and official reporting</a>
                 </div>
               ))}
