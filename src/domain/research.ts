@@ -76,6 +76,7 @@ export interface PosterProfile {
   employer: string;
   url: string;
   status: "listed" | "different" | "unreadable";
+  recruits?: boolean;
 }
 export interface ResearchCheck {
   id: ResearchCheckId;
@@ -323,6 +324,7 @@ export function validateResponse(
           employer: text(p.employer, 120) ?? "",
           url: p.url.slice(0, 300),
           status: p.status,
+          recruits: p.recruits === true,
         }
       : undefined;
   const usage = (r.usage ?? {}) as Partial<ResearchResponse["usage"]>;

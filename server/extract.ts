@@ -74,11 +74,34 @@ function tidy(raw: string) {
       line.length < 300
         ? line
         : line
-            .replace(/[ \t]+(?=(?:(?:Job |Work )?Location|Job Title|Role|Position|Designation|Company|Experience|Key Responsibilities|Responsibilities|Requirements|Salary|CTC)\s?(?::|[-\u2013]\s))/g, "\n")
+            // Bullets written as "\*" or "*" also start a new line.
+            .replace(/[ \t]+(?=\\?\* )/g, "\n")
+            .replace(/[ \t]+(?=(?:(?:Job |Work )?Location|Department|Industry|Job Title|Role|Position|Designation|Company|Experience|Key Responsibilities|(?<!Key )Responsibilities|Requirements|Salary|CTC)\s?(?::|[-\u2013]\s))/g, "\n")
             .replace(/[ \t]+(?=-[A-Z][a-z])/g, "\n")
             .replace(/[ \t]+(?=\p{Extended_Pictographic})/gu, "\n"),
     )
     .join("\n");
+}
+
+// The poster's other posts listed under the post. A block counts only when its
+// author link is the same profile, so comments and other people are ignored.
+export function findAuthorPosts(raw: string, profile: string) {
+  const start = raw.search(/More Relevant Posts/i);
+  if (start < 0) return [];
+  const own = "/in/" + profile.toLowerCase() + "?";
+  return raw
+    .slice(start)
+    .split(/\n(?=\[\]\(https:\/\/www\.linkedin\.com\/posts\/)/)
+    .flatMap((block) => {
+      const url = block.match(/^\[\]\((https:\/\/www\.linkedin\.com\/posts\/[^\s)]+)\)/)?.[1];
+      const report = block.search(/\[Report this post\]/);
+      if (!url || report < 0 || !block.slice(0, report).toLowerCase().includes(own)) return [];
+      const body = block.slice(report).split("\n").slice(1).join("\n");
+      const end = body.search(/^(?:\s*\*\s+!\[|\[!\[|\[Like\]|To view or add a comment)/m);
+      const text = tidy(end < 0 ? body : body.slice(0, end)).trim().slice(0, 2000);
+      return text ? [{ url, text }] : [];
+    })
+    .slice(0, 10);
 }
 
 // Trims nav chrome, legal/login disclaimers, unrelated posts, and ALL comments.
@@ -215,6 +238,8 @@ export function createExtractHandler(
       AbortSignal.timeout(Math.min(Math.max(config.providerTimeoutMs, 4000), 15000)),
     ]);
 
+    // LinkedIn posts need the fuller read, which includes the poster's other posts.
+    const linkedIn = /(?:^|\.)(?:linkedin\.com|lnkd\.in)$/i.test(new URL(checked.url).hostname);
     try {
       const res = await fetcher("https://api.tavily.com/extract", {
         method: "POST",
@@ -222,7 +247,7 @@ export function createExtractHandler(
           "content-type": "application/json",
           authorization: "Bearer " + apiKey.trim(),
         },
-        body: JSON.stringify({ urls: [checked.url] }),
+        body: JSON.stringify({ urls: [checked.url], ...(linkedIn && { extract_depth: "advanced" }) }),
         signal,
       });
       if (!res.ok) {
@@ -245,6 +270,7 @@ export function createExtractHandler(
         });
       }
       const cleaned = cleanExtractedPost(raw, checked.url);
+      const poster = findPoster(raw, checked.url);
       const text = cleaned.text.length > maxChars ? cleaned.text.slice(0, maxChars) : cleaned.text;
       return json(200, {
         ok: true,
@@ -252,7 +278,8 @@ export function createExtractHandler(
         text,
         truncated: cleaned.text.length > maxChars,
         filtered: cleaned.filtered,
-        poster: findPoster(raw, checked.url),
+        poster,
+        authorPosts: poster ? findAuthorPosts(raw, poster.profile) : [],
         source: "tavily",
       });
     } catch {

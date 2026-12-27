@@ -1,3 +1,4 @@
+import { posterEvidence, recruitingWords, type Author } from "../domain/poster";
 import { useState, type ReactNode } from "react";
 import { similar } from "../services/directory";
 import {
@@ -19,7 +20,6 @@ import {
   Search,
   ShieldCheck,
   TriangleAlert,
-  UserRound,
 } from "lucide-react";
 import { Official, portal } from "../components/Official";
 import { VerdictCard } from "../components/VerdictCard";
@@ -390,28 +390,44 @@ const verdictText = {
   unknown: "Not compared",
 } as const;
 // Contact comparison (Phase 14). Values are masked.
-const posterStatus = {
-  listed: "Profile lists this company",
-  different: "Profile lists a different company",
-  unreadable: "Could not read profile",
-};
-function PostedBy({ r }: { r: DeepScanReport }) {
+// An outdated profile must not be shown as the person's current job, so only
+// a listing that names this company is displayed.
+function PostedBy({ r, author }: { r: DeepScanReport; author?: Author }) {
   const p = r.research.poster;
-  if (!p) return null;
+  const company = r.scan.extractedSummary.Company?.[0] ?? "";
+  const evidence = author ? posterEvidence(author, company) : { posts: 0, title: "" };
+  if (!p && !evidence.posts) return null;
+  const name = p?.name || author?.name || "Name not available";
+  const listed = p?.status === "listed";
+  const job = evidence.title
+    ? evidence.title + " at " + company
+    : listed
+      ? p.title + (p.employer && " at " + p.employer)
+      : "";
+  const url = p?.url ?? (author ? "https://in.linkedin.com/in/" + encodeURIComponent(author.profile) : "");
   return (
     <section className="poster" aria-label="Posted by">
       <span className="avatar" aria-hidden="true">
-        {p.name ? p.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : <UserRound size={22} />}
+        {name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
       </span>
       <div>
         <small>Posted by</small>
-        <h2>{p.name || "Name not available"}</h2>
-        {p.title && <p>{p.title}{p.employer && " at " + p.employer}</p>}
-        <p><ToneTag tone={p.status === "listed" ? "good" : p.status === "different" ? "warn" : "unknown"}>{posterStatus[p.status]}</ToneTag></p>
-        {linkable(p.url) && (
-          <a href={p.url} target="_blank" rel="noopener noreferrer">View LinkedIn profile</a>
+        <h2>{name}</h2>
+        {job && <p>{job}</p>}
+        <p className="tags">
+          {(p?.recruits || recruitingWords.test(job)) && <ToneTag tone="good">Works in HR or recruiting</ToneTag>}{" "}
+          {listed ? (
+            <ToneTag tone="good">Profile lists this company</ToneTag>
+          ) : evidence.posts ? (
+            <ToneTag tone="good">Recent posts recruit for this company</ToneTag>
+          ) : (
+            <ToneTag tone="unknown">Could not confirm they work here</ToneTag>
+          )}
+        </p>
+        {linkable(url) && (
+          <a href={url} target="_blank" rel="noopener noreferrer">View LinkedIn profile</a>
         )}
-        <small>Job titles are self-reported and may be out of date.</small>
+        <small>From their public profile and posts. Self-reported, not verified.</small>
       </div>
     </section>
   );
@@ -578,7 +594,7 @@ const verdicts = {
 } as const;
 
 // Sorts what was learned into two short lists a first-time job seeker can read.
-function plainPoints(r: DeepScanReport) {
+function plainPoints(r: DeepScanReport, author?: Author) {
   const good: string[] = [];
   const check: string[] = [];
   // Simulated results are never presented as findings.
@@ -598,14 +614,16 @@ function plainPoints(r: DeepScanReport) {
   if (live("listings") === "matched") good.push("A similar job is listed online");
   else if (live("listings") === "no match") check.push("We could not find this job listed elsewhere");
   else check.push("We have not checked whether this job is listed elsewhere");
+  const posts = author ? posterEvidence(author, r.scan.extractedSummary.Company?.[0] ?? "").posts : 0;
   if (r.research.poster?.status === "listed") good.push("The poster’s profile says they work at this company");
-  else if (r.research.poster?.status === "different") check.push("The poster’s profile shows a different company. Ask if they are an agency");
+  else if (posts) good.push("The poster has recently hired for this company in other posts");
+  else if (r.research.poster) check.push("We could not confirm the poster works at this company");
   if (live("alerts") === "matched") check.push("Some websites mention scams using this company’s name");
   return { good, check };
 }
 
-function Overview({ r }: { r: DeepScanReport }) {
-  const { good, check } = plainPoints(r);
+function Overview({ r, author }: { r: DeepScanReport; author?: Author }) {
+  const { good, check } = plainPoints(r, author);
   const found = r.observations.filter((o) => o.kind === "concern" || o.kind === "conflict");
   return (
     <>
@@ -655,6 +673,7 @@ export function Report({
   onQuick,
   actions,
   lookup,
+  author,
 }: {
   report: DeepScanReport;
   onRetry?: () => void;
@@ -665,6 +684,7 @@ export function Report({
   onQuick?: () => void;
   actions: ReactNode;
   lookup?: ReactNode;
+  author?: Author;
 }) {
   const research = r.research;
   const verdict = verdicts[r.concern];
@@ -745,8 +765,8 @@ export function Report({
           ))}
       </section>
 
-      <Overview r={r} />
-      <PostedBy r={r} />
+      <Overview r={r} author={author} />
+      <PostedBy r={r} author={author} />
 
       <section className="act" aria-label="Your options">
         <div className="shortcuts">{actions}</div>
