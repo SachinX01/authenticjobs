@@ -1,7 +1,7 @@
 // Deep Scan report model. Every section of the report reads from one list of
 // observations with stable IDs, so a fact appears once and is referenced
 // from the overview, details, summary and recommendations.
-import { directory, names } from "../services/directory";
+import { directory, names } from "../services/directory.ts";
 import {
   checkIds,
   checkLabel,
@@ -16,16 +16,16 @@ import {
   type ResearchCheckId,
   type ResearchMode,
   type ResearchSource,
-} from "./research";
+} from "./research.ts";
 import type { ResearchState, IncompleteReason } from "../services/research";
 import type { DeepScanSummary, Finding, Level, ScanResult, Source, Status } from "./types";
-import { readPost } from "./scan";
-import { analyzeContacts, mask, type ContactAnalysis } from "./contacts";
-import { decide, evidenceQuality, policyVersion, type Dimension, type Severity } from "./decision";
-import { benchmarkPay, describePay, experienceOverlaps, parseExperience, parsePay } from "./salary";
-import { canonicalCity, citiesIn } from "./listings";
-import { chooseSummary, type Sentence } from "./summary";
-import catalog from "../data/rules.json";
+import { readPost } from "./scan.ts";
+import { analyzeContacts, mask, type ContactAnalysis } from "./contacts.ts";
+import { decide, evidenceQuality, policyVersion, type Dimension, type Severity } from "./decision.ts";
+import { benchmarkPay, describePay, experienceOverlaps, parseExperience, parsePay } from "./salary.ts";
+import { canonicalCity, citiesIn } from "./listings.ts";
+import { chooseSummary, type Sentence } from "./summary.ts";
+import catalog from "../data/rules.json" with { type: "json" };
 
 export { mask };
 export type { Severity };

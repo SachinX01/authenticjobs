@@ -1,6 +1,6 @@
 // Decision policy (Phase 17). One versioned function sets the concern level
 // for the scanner, the Deep Scan report and tracker timeline entries.
-import { corroborated } from "./policy";
+import { corroborated } from "./policy.ts";
 import type { Level } from "./types";
 
 export const policyVersion = "2.0";

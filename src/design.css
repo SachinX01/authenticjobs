@@ -39,6 +39,14 @@ header {
 }
 .brand { font-size: 23px; }
 nav { gap: 6px; }
+nav button.demo-link { color: #fff; background: var(--forest); }
+@media(max-width: 1240px) {
+  .bar:has(.demo-link) { flex-wrap: wrap; justify-content: center; height: auto; }
+  nav:has(.demo-link) { flex-wrap: wrap; justify-content: center; }
+}
+@media(max-width: 520px) {
+  nav .demo-link { grid-column: 1/-1; }
+}
 nav button { font-weight: 700; padding-inline: 12px; }
 nav [aria-current], nav [aria-current]:hover {
   background: #134f45;

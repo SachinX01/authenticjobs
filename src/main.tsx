@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ShieldCheck,
@@ -44,6 +44,8 @@ import { FileInput } from "./components/FileInput";
 import type { AuthorPost } from "./domain/poster";
 import { type Poster, extractUrl, extractConfigured } from "./services/extractUrl";
 import type { DocumentText } from "./domain/files";
+const localDemo = !!document.querySelector('meta[name="aj-live"]');
+const LiveScanner = lazy(() => import("./pages/WhatsAppLive"));
 const nav = [
   [en.nav[0], ScanLine],
   [en.nav[1], WalletCards],
@@ -242,6 +244,7 @@ function App() {
             Authenticate<span>Jobs</span>
           </button>
           <nav>
+            {localDemo && <button className="demo-link" onClick={() => location.assign("/whatsapp-live")}><MessageSquareText size={18}/>WhatsApp Live</button>}
             {nav.map(([name, Icon], i) => (
               <button
                 key={name}
@@ -666,4 +669,8 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  localDemo && location.pathname === "/whatsapp-live"
+    ? <Suspense fallback={<main role="status">Opening private preview…</main>}><LiveScanner /></Suspense>
+    : <App />,
+);

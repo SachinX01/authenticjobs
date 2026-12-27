@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "whatsapp:live": "npm run build && node --env-file-if-exists=.env.whatsapp.local server/index.mjs --whatsapp-only --live --serve dist",
+    "test:live": "node tests/live.mjs",
+    "test:live:remote": "node tests/live.mjs --remote",
+    "whatsapp": "node --env-file-if-exists=.env.whatsapp.local server/index.mjs --whatsapp-only",
+    "test:whatsapp": "node tests/whatsapp.mjs",
     "community": "node --env-file-if-exists=.env.local server/community/manage.mjs",
     "test:community": "node tests/community.mjs",
     "dev": "vite",
@@ -37,6 +42,7 @@
     "react-dom": "19.3.1",
     "sharp": "^0.35.6",
     "tesseract.js": "7.0.0",
+    "twilio": "6.4.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

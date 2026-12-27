@@ -1,6 +1,6 @@
 // Contact comparison (Phase 14). Runs locally: submitted contact details are
 // never sent anywhere. Values are masked for display.
-import { compare, host } from "./scan";
+import { compare, host } from "./scan.ts";
 import type { ResearchMode } from "./research";
 
 export type ContactVerdict =
