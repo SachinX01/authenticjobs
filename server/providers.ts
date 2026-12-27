@@ -1,6 +1,6 @@
 import type {
   RelatedPost,
-  PosterProfile,
+  PosterProfile, CompanyRating,
   ResearchCheck,
   ResearchMode,
   ResearchRequest,
@@ -13,7 +13,7 @@ export class QuotaError extends Error {}
 // Live providers may add the employer domains they identified for one scan.
 export type ProviderResult =
   | ResearchCheck[]
-  | { checks: ResearchCheck[]; hosts: string[]; posts?: RelatedPost[]; poster?: PosterProfile };
+  | { checks: ResearchCheck[]; hosts: string[]; posts?: RelatedPost[]; poster?: PosterProfile; ratings?: CompanyRating[] };
 
 export interface Provider {
   id: string;

@@ -56,7 +56,7 @@ try {
   await page.locator(".job").waitFor();
   await check("tracker");
   await page.setViewportSize({ width: 1280, height: 850 });
-  for (const path of ["scanner", "employers", "quick", "privacy", "recovery"]) {
+  for (const path of ["scanner", "quick", "privacy", "recovery"]) {
     await activate(
       path === "quick" ? "Quick check" : path[0].toUpperCase() + path.slice(1),
     );

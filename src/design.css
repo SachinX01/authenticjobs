@@ -111,7 +111,7 @@ nav [aria-current], nav [aria-current]:hover {
   z-index: -1;
   inset-inline: 0;
   padding-bottom: 32%;
-  background: url("/job-profiles.png") top / 100% auto no-repeat;
+  background: url("/job-profiles.webp") top / 100% auto no-repeat;
 }
 .scanner-art::before { top: 0; }
 .scanner-art::after { bottom: 0; background-position: bottom; }
