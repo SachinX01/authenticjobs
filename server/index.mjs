@@ -11,6 +11,7 @@ import { selectProvider } from "./providers.ts";
 import { tavilyProvider } from "./tavily.ts";
 import { createHandler, maxBodyBytes } from "./handler.ts";
 import { createExtractHandler } from "./extract.ts";
+import { configure } from "./community/api.mjs";
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const config = readConfig(process.env);
@@ -97,7 +98,9 @@ function serveStatic(req, res) {
   else createReadStream(file).pipe(res);
 }
 
+const community = configure({ ...process.env, SERVE_DIR: root });
 const server = createServer(async (req, res) => {
+  if (/^\/api\/(admin\/)?community(?:\/|$)/.test(req.url)) return community(req,res);
   if (root && !req.url.startsWith("/api/")) return serveStatic(req, res);
   const controller = new AbortController();
   res.on("close", () => {

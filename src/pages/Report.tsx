@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Official, portal } from "../components/Official";
 import { VerdictCard } from "../components/VerdictCard";
+import { CommunityCard } from "../components/CommunityCard";
 import { benchmarkSource } from "../domain/salary";
 import { indianBoard } from "../domain/listings";
 import { host as scanHost } from "../domain/scan";
@@ -821,6 +822,7 @@ export function Report({
       <Overview r={r} author={author} />
       <section className="share" aria-label="Share this result">
         <VerdictCard key={r.id} report={r} scanned={scanned} />
+        <CommunityCard text={scanned} />
         {r.scan.extractedSummary.Hostname && (
           <strong>Hostname · {r.scan.extractedSummary.Hostname}</strong>
         )}

@@ -93,6 +93,8 @@ React 19, TypeScript, Vite, PDF.js and Tesseract.js (local OCR) in the browser. 
 
 ## Getting Started
 
+See [Private community reporting](COMMUNITY.md) for the optional SQLite server, moderator setup, retention, API and two-browser demo. Local scans work without this service.
+
 Local English recruitment screening MVP. See the [release decision and pilot protocol](pilot/REPORT.md). Run `npm ci` then `npm run dev -- --host 127.0.0.1`. Tested on Node 26.13.0. No keys or account required.
 
 Run `npm test`, `npm run lint` and `npm run build` (includes type checking). For browser checks, keep the dev server on port 5173 and run `npm run test:browser` with Microsoft Edge installed.

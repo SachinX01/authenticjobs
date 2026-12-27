@@ -3,6 +3,8 @@ public/ocr/
 dist/
 *.local
 .env*
+!.env.community.example
+*.sqlite*
 playwright-report/
 pilot/private/
 *.zip
