@@ -40,6 +40,7 @@ import { Tracker } from "./pages/Tracker";
 import { Recovery, Feedback } from "./pages/Recovery";
 import { Lookup } from "./components/Lookup";
 import { FileInput } from "./components/FileInput";
+import type { AuthorPost } from "./domain/poster";
 import { type Poster, extractUrl, extractConfigured } from "./services/extractUrl";
 import type { DocumentText } from "./domain/files";
 const nav = [
@@ -104,7 +105,7 @@ function App() {
   }, []);
   const [fileMode, setFileMode] = useState(false);
   const [extracting, setExtracting] = useState(false);
-  const [source, setSource] = useState<Omit<DocumentText, "text"> & { poster?: Poster; from?: string }>();
+  const [source, setSource] = useState<Omit<DocumentText, "text"> & { poster?: Poster; authorPosts?: AuthorPost[]; from?: string }>();
   const [page, setPage] = useState(route),
     [url, setUrl] = useState(false),
     [text, setText] = useState(""),
@@ -197,6 +198,7 @@ function App() {
       setSource({
         kind: "url",
         poster: res.poster,
+        authorPosts: res.authorPosts,
         from: res.url,
         notes: [
           "Fetched from " + (host(res.url) || res.url) + ". Review details carefully before scanning.",
@@ -554,6 +556,11 @@ function App() {
           {page === 5 && result && report && (
             <Report
               report={report}
+              author={
+                source?.from && source.poster && scanned.startsWith(source.from)
+                  ? { ...source.poster, posts: source.authorPosts ?? [] }
+                  : undefined
+              }
               scanned={scanned}
               onRecovery={(ids = []) => {
                 go(7);
