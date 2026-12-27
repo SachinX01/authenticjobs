@@ -6,6 +6,7 @@ import {
   checkIds,
   checkLabel,
   checkState,
+  cleanField,
   looksPrivate,
   type ListingGroup,
   type ResearchCheck,
@@ -122,7 +123,7 @@ export interface DeepScanReport {
   employer?: (typeof directory)[number];
 }
 
-const clip = (s: string, n = 60) => s.replace(/\s+/g, " ").trim().slice(0, n);
+const clip = (s: string, n = 60) => cleanField(s).slice(0, n);
 const safe = (s: string) => (s && !looksPrivate(s) ? s : "");
 
 export function extractDetails(text: string, salary: string[] = []): Details {

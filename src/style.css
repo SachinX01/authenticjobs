@@ -725,6 +725,21 @@ article.item,
 article.compare {
   margin: 0;
 }
+.contact-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.contact-list li,
+.nowrap-token {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
 article.item,
 article.compare {
   margin-bottom: 12px;

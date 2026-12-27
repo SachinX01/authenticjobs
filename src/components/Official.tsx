@@ -1,8 +1,8 @@
-﻿import type { ReactNode } from "react";
+import type { ReactNode } from "react";
 export const portal = "https://cybercrime.gov.in/";
-export const repository = portal + "Webform/suspect_search_repository.aspx";
-export const websites = portal + "Webform/suspect_search_websites.aspx";
-export const report = portal + "Webform/cyber_suspect.aspx";
+export const repository = portal + "suspect-search";
+export const websites = portal + "suspect-search";
+export const report = portal;
 export function permitted(url: string) {
   try {
     const u = new URL(url);

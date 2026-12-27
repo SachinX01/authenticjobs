@@ -26,16 +26,29 @@ export interface Board {
 }
 
 export const cityNames = [
-  "Navi Mumbai", "Mumbai", "Thane", "Pune", "Bengaluru", "Bangalore", "Hyderabad",
-  "Chennai", "Kolkata", "New Delhi", "Delhi", "Gurugram", "Gurgaon", "Noida",
-  "Ahmedabad", "Jaipur", "Kochi", "Chandigarh", "Indore", "Lucknow", "Coimbatore",
+  "Navi Mumbai", "Mumbai", "Bombay", "Thane", "Pune", "Poona", "Bengaluru", "Bangalore",
+  "Banglore", "Bangaluru", "Benguluru", "Hyderabad", "Hydrabad", "Chennai", "Madras",
+  "Kolkata", "Calcutta", "New Delhi", "Delhi", "Gurugram", "Gurgaon", "Gurgoan", "Noida",
+  "Ahmedabad", "Ahemdabad", "Jaipur", "Kochi", "Chandigarh", "Indore", "Lucknow", "Coimbatore",
   "Nagpur", "Thiruvananthapuram", "Bhubaneswar", "Mysuru", "Visakhapatnam",
   "Vadodara", "Surat", "Bhopal", "Patna", "Goa",
 ];
 export const canonicalCity = (c: string) =>
-  ({ bangalore: "Bengaluru", gurgaon: "Gurugram", delhi: "New Delhi" } as Record<string, string>)[
-    c.toLowerCase()
-  ] ?? c;
+  ({
+    bangalore: "Bengaluru",
+    banglore: "Bengaluru",
+    bangaluru: "Bengaluru",
+    benguluru: "Bengaluru",
+    gurgaon: "Gurugram",
+    gurgoan: "Gurugram",
+    delhi: "New Delhi",
+    bombay: "Mumbai",
+    poona: "Pune",
+    hydrabad: "Hyderabad",
+    madras: "Chennai",
+    calcutta: "Kolkata",
+    ahemdabad: "Ahmedabad",
+  } as Record<string, string>)[c.toLowerCase()] ?? c;
 export function citiesIn(text: string) {
   const found = cityNames.filter((c) => new RegExp("\\b" + c + "\\b", "i").test(text));
   // "Navi Mumbai" also contains "Mumbai"; keep the more specific name only.

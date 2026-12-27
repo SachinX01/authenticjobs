@@ -38,6 +38,7 @@ import { Tracker } from "./pages/Tracker";
 import { Recovery, Feedback } from "./pages/Recovery";
 import { Lookup } from "./components/Lookup";
 import { FileInput } from "./components/FileInput";
+import { extractUrl, extractConfigured } from "./services/extractUrl";
 import type { DocumentText } from "./domain/files";
 const nav = [
   [en.nav[0], ScanLine],
@@ -78,6 +79,7 @@ function App() {
     };
   }, []);
   const [fileMode, setFileMode] = useState(false);
+  const [extracting, setExtracting] = useState(false);
   const [source, setSource] = useState<Omit<DocumentText, "text">>();
   const [page, setPage] = useState(route),
     [url, setUrl] = useState(false),
@@ -155,6 +157,31 @@ function App() {
     setCompany("");
     save(undefined);
     go(0);
+  }
+  async function fetchFromUrl() {
+    const problem = validate(text, true);
+    if (problem) return fail(problem);
+    fail("");
+    setExtracting(true);
+    try {
+      const res = await extractUrl(text.trim());
+      if (!res.ok) return fail(res.error);
+      const combined = (res.url + "\n\n" + res.text).slice(0, limit);
+      setText(combined);
+      setCompany(extract(combined).Company[0] ?? "");
+      setSource({
+        kind: "url",
+        notes: [
+          "Fetched from " + (host(res.url) || res.url) + ". Review details carefully before scanning.",
+          ...(res.filtered ? ["Trimmed unrelated posts, navigation chrome, and other users' comments."] : []),
+          ...(res.truncated ? ["Page text was truncated to 30,000 characters."] : []),
+        ],
+      });
+      setUrl(false);
+      go(4);
+    } finally {
+      setExtracting(false);
+    }
   }
   function review() {
     const mode =
@@ -302,8 +329,12 @@ function App() {
                   {source && (
                     <aside>
                       <strong>
-                        {source.kind === "pdf" ? "PDF" : "Screenshot"} Â·
-                        Extracted text
+                        {source.kind === "pdf"
+                          ? "PDF"
+                          : source.kind === "url"
+                            ? "Link URL"
+                            : "Screenshot"}{" "}
+                        · Extracted text
                       </strong>
                       {source.notes.map((note) => (
                         <p key={note}>{note}</p>
@@ -318,7 +349,7 @@ function App() {
                       placeholder={
                         url
                           ? "https://example.com/jobs/role"
-                          : "Paste a job offer, recruiter message or email hereâ€¦"
+                          : "Paste a job offer, recruiter message or email here…"
                       }
                       value={text}
                       onChange={(e) => {
@@ -356,8 +387,9 @@ function App() {
                   </div>
                   {url && (
                     <p>
-                      Only the hostname is checked. AuthenticateJobs never visits the
-                      link.
+                      {extractConfigured()
+                        ? "Click \"Fetch details from link\" to pull page text automatically, or \"Review & scan\" to check the hostname only."
+                        : "Only the hostname is checked in this build. Paste the job text in Message mode for full scam & contact analysis."}
                     </p>
                   )}
                   {page === 4 && (
@@ -384,8 +416,18 @@ function App() {
                       <LockKeyhole size={16} />
                       {en.privacy}
                     </small>
+                    {url && page === 0 && extractConfigured() && (
+                      <button
+                        type="button"
+                        disabled={extracting || !text.trim()}
+                        onClick={fetchFromUrl}
+                      >
+                        {extracting ? "Fetching…" : "Fetch details from link"}
+                      </button>
+                    )}
                     <button
                       className="primary"
+                      disabled={extracting}
                       onClick={() => {
                         if (page === 0) return review();
                         if (!url && host(text)) return review();
@@ -544,7 +586,7 @@ function App() {
                           [
                             "Find official recruitment guidance",
                             "Check a payment or document request",
-                            "Review a jobâ€™s history and warnings",
+                            "Review a job’s history and warnings",
                             "Get help after a suspicious request",
                           ][i]
                         }

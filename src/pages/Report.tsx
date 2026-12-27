@@ -193,11 +193,23 @@ function ComparisonCard({ c }: { c: Comparison }) {
       <div className="pair">
         <div>
           <small>Advertised</small>
-          <p>{c.advertised}</p>
+          {c.id === "contact" && c.advertised.includes(",") ? (
+            <ul className="contact-list">
+              {c.advertised.split(/,\s*/).map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className={c.id === "contact" ? "nowrap-token" : undefined}>
+              {c.advertised}
+            </p>
+          )}
         </div>
         <div>
           <small>Sourced</small>
-          <p>{c.sourced}</p>
+          <p className={c.id === "contact" ? "nowrap-token" : undefined}>
+            {c.sourced}
+          </p>
         </div>
       </div>
       <small>{c.note}</small>

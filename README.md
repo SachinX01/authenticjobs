@@ -10,7 +10,7 @@
 
 ## Problem
 
-Job seekers in India increasingly face recruitment scams that go beyond fake job listingsΓÇösuch as impersonated recruiters on WhatsApp/email, look-alike domains, urgent "registration fee" or "security deposit" demands, and premature requests for sensitive documents (Aadhaar, PAN, bank details, OTPs).
+Job seekers in India increasingly face recruitment scams that go beyond fake job listings—such as impersonated recruiters on WhatsApp/email, look-alike domains, urgent "registration fee" or "security deposit" demands, and premature requests for sensitive documents (Aadhaar, PAN, bank details, OTPs).
 
 Most existing tools only scan the **initial job post** and surface technical warnings, leaving candidates on their own after they apply.
 
@@ -25,16 +25,18 @@ Most existing tools only scan the **initial job post** and surface technical war
 
 ## Existing Systems & Our Opportunity
 
+> Full live competitor test results, 4-criteria scorecard, and field notes: **[RESEARCH.md](RESEARCH.md)**
+
 | Capability | Fake Job Detector India | JobScamScore | VeriJob | LoopCV Job Scam Detector | **authenticjobs** |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | Text, URL & screenshot analysis | Basic | Yes | Yes (URL/email/text) | Limited | **Yes** |
-| Company / careers-page verification | ΓÇö | Yes | Yes | ΓÇö | **Yes (India-focused)** |
-| Technical domain & impersonation checks | ΓÇö | Yes | Yes | ΓÇö | **Translated to plain steps** |
-| Offer-letter verification | ΓÇö | ΓÇö | ΓÇö | ΓÇö | **Yes** |
-| Post-application / follow-up tracker | ΓÇö | ΓÇö | ΓÇö | ΓÇö | **Yes** |
-| Pre-payment / document-sharing guard | ΓÇö | ΓÇö | ΓÇö | ΓÇö | **Yes** |
-| Regional-language & India focus | Yes | ΓÇö | ΓÇö | ΓÇö | **Yes** |
-| Actionable, plain-language guidance | ΓÇö | Partial | ΓÇö | ΓÇö | **Yes** |
+| Company / careers-page verification | — | Yes | Yes | — | **Yes (India-focused)** |
+| Technical domain & impersonation checks | — | Yes | Yes | — | **Translated to plain steps** |
+| Offer-letter verification | — | — | — | — | **Yes** |
+| Post-application / follow-up tracker | — | — | — | — | **Yes** |
+| Pre-payment / document-sharing guard | — | — | — | — | **Yes** |
+| Regional-language & India focus | Yes | — | — | — | **Yes** |
+| Actionable, plain-language guidance | — | Partial | — | — | **Yes** |
 
 ### 1. Fake Job Detector India
 - **Opportunity for our system:** Move beyond analyzing the initial job advertisement. Help candidates independently verify the employer, check subsequent recruiter messages, and manage risks throughout the hiring process.
@@ -71,7 +73,7 @@ One of the strongest direct competitors.
 
 - **Universal Job & Recruiter Message Scanner:** Analyze job descriptions, URLs, recruiter messages, and screenshots to flag impersonation, unrealistic offers, and red-flag phrases with plain-language next steps.
 - **Official Company & Offer Letter Verification Directory:** Cross-check employers, official careers pages, domains, and offer-letter details to confirm authenticity before trusting an offer.
-- **Continuous Recruitment Safety Tracker:** Track every stage after you applyΓÇölogging calls, emails, WhatsApp chats, and evidence so risks are caught throughout the hiring journey.
+- **Continuous Recruitment Safety Tracker:** Track every stage after you apply—logging calls, emails, WhatsApp chats, and evidence so risks are caught throughout the hiring journey.
 - **Before You Pay / Before You Share:** Guided pre-action checklist triggered whenever a recruiter asks for fees, deposits, OTPs, or sensitive identity documents.
 - **Suspicious Contact Lookup:** Quickly check phone numbers, email addresses, domains, or UPI IDs against known suspicious identifiers.
 - **Community:** Shared scam reports and alerts so candidates can warn others about emerging recruitment scams.
@@ -119,7 +121,7 @@ Before anything is sent, the consent preview shows the exact JSON. It contains o
 
 ### Local file scanning
 
-Choose Scanner ΓåÆ File. The browser reads PNG, JPEG, WebP and PDF files up to 10 MB. PDF.js reads selectable text from up to ten pages. English Tesseract OCR runs on screenshots and, with consent, pages without selectable text. For images embedded on pages with selectable text, enable Also read images on PDF pages with text before choosing the file. This can duplicate text. Review it before scanning. Check the editable preview carefully, especially amounts and contact details. The preview discloses skipped pages and truncation at 30,000 characters.
+Choose Scanner → File. The browser reads PNG, JPEG, WebP and PDF files up to 10 MB. PDF.js reads selectable text from up to ten pages. English Tesseract OCR runs on screenshots and, with consent, pages without selectable text. For images embedded on pages with selectable text, enable Also read images on PDF pages with text before choosing the file. This can duplicate text. Review it before scanning. Check the editable preview carefully, especially amounts and contact details. The preview discloses skipped pages and truncation at 30,000 characters.
 
 Vite copies the English model, core and worker from installed packages to the generated public/ocr directory. Serve the complete dist directory at the site root. A first OCR scan needs the local server to supply these assets. There is no external OCR API or raw file storage. Reading times out after two minutes per processing stage, excluding the OCR decision. File and rendering limits are in src/domain/files.ts.
 
@@ -128,9 +130,9 @@ Run `npm run test:files` with Edge and the dev server running on port 5173. Set 
 
 ### Employer and contact checks
 
-The [directory](src/data/employers.json) now contains 25 sourced employers. Missing email domain information remains unknown. The three initial India records were reviewed on 27 December 2026 against [TCS](https://www.tcs.com/careers/india/recruitment-fraud-alert), [Infosys](https://www.infosys.com/careers/apply/recruitment-fraud-alert.html) and [Wipro](https://careers.wipro.com/content/Fraud-Awareness/?locale=en_US). Use the employersΓÇÖ alert pages to locate current offer validation routes. Hiring domains are compared separately from web hosts. A visible address is not proof of sender identity.
+The [directory](src/data/employers.json) now contains 25 sourced employers. Missing email domain information remains unknown. The three initial India records were reviewed on 27 December 2026 against [TCS](https://www.tcs.com/careers/india/recruitment-fraud-alert), [Infosys](https://www.infosys.com/careers/apply/recruitment-fraud-alert.html) and [Wipro](https://careers.wipro.com/content/Fraud-Awareness/?locale=en_US). Use the employers’ alert pages to locate current offer validation routes. Hiring domains are compared separately from web hosts. A visible address is not proof of sender identity.
 
-Before launch and periodically after, inspect each employerΓÇÖs careers page and recruitment notice. Record the specific source, scope and actual review date in src/data/employers.json. Never infer email domains from website addresses. Update the host allowlist in src/components/Official.tsx when required, retire unsupported claims and increment the directory version. Recheck the [I4C repository](https://cybercrime.gov.in/Webform/suspect_search_repository.aspx), [website search](https://cybercrime.gov.in/Webform/suspect_search_websites.aspx), [reporting route](https://cybercrime.gov.in/Webform/cyber_suspect.aspx) and [national portal](https://cybercrime.gov.in/). Direct links may be unavailable. Test them in India before the pilot. Never automate the search or CAPTCHA. Payment identifiers support copying only.
+Before launch and periodically after, inspect each employer’s careers page and recruitment notice. Record the specific source, scope and actual review date in src/data/employers.json. Never infer email domains from website addresses. Update the host allowlist in src/components/Official.tsx when required, retire unsupported claims and increment the directory version. Recheck the [I4C repository](https://cybercrime.gov.in/Webform/suspect_search_repository.aspx), [website search](https://cybercrime.gov.in/Webform/suspect_search_websites.aspx), [reporting route](https://cybercrime.gov.in/Webform/cyber_suspect.aspx) and [national portal](https://cybercrime.gov.in/). Direct links may be unavailable. Test them in India before the pilot. Never automate the search or CAPTCHA. Payment identifiers support copying only.
 
 ### Private jobs and recovery
 
@@ -138,7 +140,7 @@ After assessment choose Save to tracker and specify a new or existing job. Only 
 
 Browser storage is not separately encrypted. Avoid personal details in labels and notes. Filtering cannot remove every secret. Anyone using this browser profile may see saved records. Delete one job or clear all in Tracker. Clearing site data also removes local records. There is no server backup or sync. Protect or remove downloaded JSON, printouts and clipboard copies separately.
 
-Recovery choices are temporary. The printable plan uses preset notes and reference labels to avoid collecting sensitive details. No automatic report or feedback is sent. Privacy ΓåÆ Private feedback downloads a file of preset topic, perspective and clarity choices for optional private sharing with a pilot coordinator.
+Recovery choices are temporary. The printable plan uses preset notes and reference labels to avoid collecting sensitive details. No automatic report or feedback is sent. Privacy → Private feedback downloads a file of preset topic, perspective and clarity choices for optional private sharing with a pilot coordinator.
 
 ### Production checks and hosting
 

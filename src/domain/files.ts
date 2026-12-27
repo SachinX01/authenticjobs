@@ -40,7 +40,7 @@ export async function identify(file: File) {
   return format === "pdf" ? "pdf" : "image";
 }
 export type DocumentText = {
-  kind: "pdf" | "image";
+  kind: "pdf" | "image" | "url";
   text: string;
   notes: string[];
 };

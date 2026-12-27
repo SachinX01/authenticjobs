@@ -1,4 +1,4 @@
-﻿{
+{
   "version": 3,
   "records": [
     {
@@ -239,13 +239,13 @@
       "name": "Larsen & Toubro",
       "aliases": ["L&T"],
       "officialDomains": [],
-      "website": "https://www.larsentoubro.com/careers/",
-      "careersUrl": "https://www.larsentoubro.com/careers/",
+      "website": "https://www.larsentoubro.com/careers",
+      "careersUrl": "https://www.larsentoubro.com/careers",
       "scope": "Company guidance",
       "lastReviewedAt": "2026-12-27",
       "sourceUrls": [
         "https://www.larsentoubro.com/careers/recruitment-caution",
-        "https://www.larsentoubro.com/careers/"
+        "https://www.larsentoubro.com/careers"
       ],
       "recruitmentPolicy": "Larsen & Toubro does not charge recruitment fees.",
       "notes": ""

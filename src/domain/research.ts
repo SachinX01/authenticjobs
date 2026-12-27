@@ -113,7 +113,15 @@ export function looksPrivate(value: string) {
 }
 
 export function cleanField(value: string) {
-  return value.replace(/\s+/g, " ").trim();
+  return value
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g, " ")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^[\s*#_>`~•▪▸►◆◇●○\-–—:|·.,;!?]+/, "")
+    .replace(/[\s*#_>`~•▪▸►◆◇●○\-–—:|·,;]+$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 type Checked<T> = { ok: true; value: T } | { ok: false; error: string };

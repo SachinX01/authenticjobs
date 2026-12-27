@@ -1,5 +1,6 @@
-﻿import { corroborated } from "./policy";
+import { corroborated } from "./policy";
 import { decide } from "./decision";
+import { cleanField } from "./research";
 import catalog from "../data/rules.json";
 import { directory, names } from "../services/directory";
 import type { Finding, ScanResult, Status } from "./types";
@@ -55,7 +56,7 @@ const patterns = {
   URL: /(?<![@\w.-])(?:https?:\/\/[^\s<>"']+|(?:[\p{L}\d-]{1,63}\.)+(?:com|in|org|net|example|co|io|jobs|dev|info)\b(?:\/\S*)?)/giu,
   Salary:
     /(?:salary|ctc|stipend|earn)\b[^\n;]{0,40}|\d+(?:\.\d+)?\s*(?:lpa|per month)/gi,
-  Amount: /(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d+)?|\d+\s*rupees/gi,
+  Amount: /(?:₹|\b(?:rs\.?|inr)\b)\s*[\d,]+(?:\.\d+)?|\d+\s*rupees\b/gi,
   Purpose:
     /\b(?:training|equipment|registration|interview|onboarding|security|processing|exam(?:ination)?)\s+(?:fees?|charges?|deposit|payment)/gi,
   Documents:
@@ -86,19 +87,53 @@ export function extract(text: string) {
   const explicit = text
     .match(/(?:company|employer)\s*[:=-]\s*((?:dr\.\s*)?[^\n,.;]{1,70})/i)?.[1]
     ?.trim();
+  const companyCap = "([A-Z][\\w&-]*(?: [A-Z][\\w&-]*){0,4})";
+  const skipNames = /^(?:we|they|you|i|he|she|it|our|our team|this|that|who|currently|urgently|also|here|please|candidates?|freshers?|smes?|msmes?|startups?|mncs?|enterprises?|companies|company|businesses|clients?|partners?|customers?|applicants?|graduates?|teams?|roles?|positions?|india|bangalore|bengaluru|mumbai|pune|hyderabad|chennai|delhi|noida|gurugram|gurgaon|kolkata|southeast asia|sea)$/i;
+  const pickCompany = (s: string | undefined) => {
+    const c = s ? cleanField(s).replace(/\s+(?:team|hiring)$/i, "") : "";
+    return c && !skipNames.test(c) ? c : "";
+  };
+  const nonEmployerHosts = /^(?:www\.)?(?:linkedin|lnkd|naukri|indeed|internshala|apna|foundit|shine|glassdoor|instahyre|cutshort|wellfound|hirist|iimjobs|gmail|googlemail|outlook|hotmail|yahoo|ymail|rediffmail|proton|protonmail|icloud|bit|tinyurl|docs\.google|forms\.gle|whatsapp|wa|t|telegram)\./i;
+  const domainFallback = (fields.URL ?? [])
+    .map((u) => host(u))
+    .find((h) => h && !nonEmployerHosts.test(h))
+    ?.replace(/^www\./, "")
+    .split(".")[0];
+  const domainCompany = domainFallback && domainFallback.length >= 3
+    ? domainFallback.charAt(0).toUpperCase() + domainFallback.slice(1)
+    : "";
   const inferred =
     known.length === 1
       ? known[0].name
       : known.length > 1
         ? ""
-        : (prose.match(
-            /\b(?:from|at|join) ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,4})/,
-          )?.[1] ?? "");
-  fields.Company = [explicit ?? inferred].filter(Boolean);
+        : pickCompany(
+            prose.match(/\babout\s+([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})(?:\s*\n|\s+is\b|\s+provides\b|\s+builds\b|\s+has\b|\s+-)/i)?.[1],
+          ) ||
+          pickCompany(
+            prose.match(new RegExp("\\b(?:we['’]re|we are)\\s+" + companyCap + "(?:\\s*\\([^)]{2,80}\\))?\\s+(?:is\\s+)?hiring\\b", "i"))?.[1],
+          ) ||
+          pickCompany(
+            prose.match(new RegExp("\\bjoin\\s+the\\s+" + companyCap + "\\s+team\\b", "i"))?.[1],
+          ) ||
+          pickCompany(
+            prose.match(new RegExp("\\b" + companyCap + "\\s+(?:is|are)\\s+(?:hiring|looking for)\\b"))?.[1],
+          ) ||
+          pickCompany(
+            prose.match(new RegExp("\\b(?:from|at|join)\\s+" + companyCap))?.[1],
+          ) ||
+          pickCompany(prose.match(new RegExp("@\\s*" + companyCap))?.[1]) ||
+          pickCompany(
+            prose.match(/\b([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,4})\s+(?:Pvt\.?\s*Ltd\.?|Private Limited|LLP)\b/)?.[1],
+          ) ||
+          pickCompany(domainCompany);
+  fields.Company = [cleanField(explicit ?? inferred).replace(/\s+(?:team|hiring)$/i, "")].filter(Boolean);
   fields.Recruiter = [
-    text.match(
-      /(?:recruiter|hr|my name is)\s*[:=-]?\s+([A-Za-z]+(?: [A-Z][a-z]+)?)/i,
-    )?.[1] ?? "",
+    cleanField(
+      text.match(
+        /(?:recruiter|hr|my name is)\s*[:=-]?\s+([A-Za-z]+(?: [A-Z][a-z]+)?)/i,
+      )?.[1] ?? "",
+    ),
   ].filter(Boolean);
   return fields;
 }
