@@ -1,6 +1,7 @@
 import { corroborated } from "./policy";
 import { decide } from "./decision";
 import { cleanField } from "./research";
+import { citiesIn } from "./listings";
 import catalog from "../data/rules.json";
 import { directory, names } from "../services/directory";
 import type { Finding, ScanResult, Status } from "./types";
@@ -63,12 +64,150 @@ const patterns = {
     /\b(?:aadhaar|aadhar|pan card|passport|bank details|bank account|identity proof|id proof)\b/gi,
   "Payment ID": /\b[\w.-]{2,64}@[a-z]{2,30}\b(?!\.[a-z])/gi,
 };
+// Company and role reading. Labels are tried first, then the headline, then
+// common sentences. A field stays blank when nothing clearly matches.
+const word = "(?:\\p{Lu}(?:[\\p{L}\\d&'\u2019-]|\\.(?=[\\p{L}\\d]))*|\\p{Ll}+\\p{Lu}[\\p{L}\\d]*)";
+const name = "(" + word + "(?:[ \\t]+(?:(?:of|&)[ \\t]+)?" + word + "){0,4})";
+const titleWord =
+  /\b(?:developers?|engineers?|executives?|associates?|analysts?|managers?|designers?|interns?|head|lead|consultants?|specialists?|officers?|assistants?|representatives?|coordinators?|administrators?|in-?charge|professionals?|accountants?|recruiters?|operators?|teachers?|trainers?|writers?|editors?|marketers?|architects?|scientists?|technicians?|supervisors?|directors?|president|sde|sdet|boy|trainees?|apprentices?|agents?|advisors?|programmers?|testers?|data entry)\b/i;
+const isTitle = (s: string) =>
+  s.length <= 80 &&
+  s.split(/\s+/).length <= 10 &&
+  titleWord.test(s) &&
+  !/^(?:we|our|you|now)\b|\bhiring\b/i.test(s);
+const notCompany =
+  /^(?:we|they|you|i|he|she|it|us|be|our|our team|this|that|who|currently|urgently|urgent|also|here|please|now|hiring|join|job|the (?:job|role|company|team|position|opportunity)|candidates?|freshers?|smes?|msmes?|startups?|mncs?|enterprises?|companies|company|businesses|clients?|partners?|customers?|applicants?|graduates?|teams?|roles?|positions?|india|bangalore|bengaluru|mumbai|navi mumbai|pune|hyderabad|chennai|delhi|noida|gurugram|gurgaon|kolkata|southeast asia|sea|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+const pickCompany = (s: string | undefined) => {
+  const c = s ? cleanField(s).replace(/\s+(?:team|hiring)$/i, "") : "";
+  return c && !notCompany.test(c) ? c : "";
+};
+const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, "");
+
+export function readPost(text: string) {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/\*\*|__/g, "")
+        .replace(/[\p{Extended_Pictographic}\uFE0F\u00AE\u2122\u00A9]/gu, " ")
+        .replace(/#[\p{L}\d_-]+/gu, " ")
+        .replace(/^[^\p{L}\d]+/u, "")
+        .replace(/[\s|]+$/, "")
+        .trim(),
+    )
+    .filter(Boolean);
+  const body = lines.join("\n");
+  const prose = body.replace(
+    /\S+@\S+|(?:https?:\/\/|www\.)\S+|\b[\w-]+\.[a-z]{2,}\S*/gi,
+    " ",
+  );
+  const labelled = (labels: string) => {
+    const re = new RegExp("^(?:" + labels + ")\\s*(?:[:=]|\\s[-\u2013\u2014])\\s*(.+)$", "i");
+    for (const l of lines) {
+      const value = l.match(re)?.[1];
+      if (value) return value;
+    }
+    return "";
+  };
+  const cut = (s: string) => cleanField(s.split(/[,;|\n]|\.(?:\s|$)/)[0] ?? "");
+  const companyLabel =
+    labelled("company name|company|employer name|employer|organi[sz]ation|hiring company") ||
+    body.match(/\b(?:company|employer)\s*[:=]\s*([^\n]+)/i)?.[1] ||
+    "";
+  const explicit = cleanField(
+    companyLabel.match(/^\s*((?:dr\.\s*)?[^\n,;|.]{1,70})/i)?.[1] ?? "",
+  );
+
+  const find = (source: string) => {
+    for (const m of prose.matchAll(new RegExp(source, "gu"))) {
+      const c = pickCompany(m[1]);
+      if (c) return c;
+    }
+    return "";
+  };
+  let company =
+    find("[Ww]e(?:['\u2019]re| are)[ \\t]+" + name + "(?:[ \\t]*\\([^)]{2,80}\\))?[ \\t]+(?:is[ \\t]+)?[Hh]iring\\b") ||
+    find("\\b(?:[Hh]iring|HIRING)\\b[^.\\n|!?]{0,80}?\\b[Aa]t[ \\t]+" + name) ||
+    find(name + "[ \\t]+(?:is|are)[ \\t]+(?:[Nn]ow[ \\t]+)?(?:[Hh]iring|[Ll]ooking for)\\b") ||
+    find("\\b[Jj]oin[ \\t]+(?:the[ \\t]+)?" + name + "[ \\t]+[Tt]eam\\b");
+
+  // Headline forms such as "Hiring | Role | Company" or "Role - Company".
+  let headRole = "";
+  for (const line of lines.slice(0, 3)) {
+    if (!/\b(?:hiring|opening|vacancy)\b/i.test(line)) continue;
+    const segments = line.split(/\s*\|\s*/).map((s) => s.trim());
+    for (const segment of segments) {
+      const dash = segment.match(/^(.+)\s[-\u2013\u2014]\s(.+)$/);
+      // A dash separates a company only when that name appears again.
+      if (
+        !company &&
+        dash &&
+        isTitle(dash[1]!) &&
+        !isTitle(dash[2]!) &&
+        compact(text).split(compact(dash[2]!)).length > 2
+      ) {
+        company = pickCompany(dash[2]);
+        headRole ||= dash[1]!;
+      }
+      if (!headRole && isTitle(segment)) headRole = segment;
+    }
+    if (!company && segments.length >= 3)
+      company = pickCompany(
+        segments.find(
+          (s) =>
+            new RegExp("^" + name + "$", "u").test(s) &&
+            !isTitle(s) &&
+            !citiesIn(s).length &&
+            !/hiring|opening|vacanc|fresher|lpa|remote|hybrid|on-?site|full[- ]?time|urgent|walk|apply/i.test(s),
+        ),
+      );
+  }
+  // Job-page header: "Company \u00b7 City".
+  const header = lines[1]?.match(/^(.+?)\s*[\u00b7\u2022]\s*(.+)$/);
+  company ||=
+    (header && citiesIn(header[2]!).length ? pickCompany(header[1]) : "") ||
+    find("(?:^|[.!?][ \\t]+|\\n)At[ \\t]+" + name + ",") ||
+    find(name + "[ \\t]+is[ \\t]+(?:a|an|the|India['\u2019]s)[ \\t]+[^.\\n]{0,60}?\\b(?:company|startup|firm|platform|brand|consultancy)\\b") ||
+    find("\\b[Aa]bout[ \\t]+" + name + "(?=[ \\t]*\\n|[ \\t]+(?:is|provides|builds|has|-)\\b)") ||
+    find("\\b(?:[Ff]rom|[Aa]t|[Jj]oin)[ \\t]+" + name) ||
+    find("@[ \\t]*" + name) ||
+    find(name + "[ \\t]+(?:Pvt\\.?[ \\t]*Ltd\\.?|Private Limited|LLP)\\b") ||
+    find(name + "[ \\t]+(?:me|mein)\\b[^.\\n]{0,50}\\bchahiye\\b");
+
+  const sentence = (lead: string, tail = "") => {
+    const end =
+      tail || "(?=\\s+(?:to|at|in|for|with|who|on|based|role|position|job)\\b|\\s*[.,!?|(\\n]|\\s+[-\u2013\u2014]\\s|$)";
+    for (const m of body.matchAll(new RegExp(lead + "([\\p{L}][^\\n.,!?|()]{1,70}?)" + end, "gu"))) {
+      const role = cleanField(m[1]!);
+      if (isTitle(role)) return role;
+    }
+    return "";
+  };
+  const first = lines[0] ?? "";
+  const role =
+    cut(
+      labelled("job title|job role|role|position|designation|post|profile") ||
+        body.match(/\b(?:role|position|job title|designation|post)\s*[:=]\s*([^\n]+)/i)?.[1] ||
+        "",
+    ) ||
+    headRole ||
+    (!/[|:.!?]/.test(first) && isTitle(first) ? first : "") ||
+    sentence("\\b[Ll]ooking for (?:a|an) ") ||
+    sentence("\\b(?:[Nn]eeds?|[Rr]equires?) (?:a|an) ") ||
+    sentence("\\b(?:[Oo]pening|[Vv]acancy) (?:for|of) (?:a |an |the )?") ||
+    sentence("\\b[Hh]iring (?:for )?(?:a |an |the )?") ||
+    sentence("\\b[Ss]elected for (?:a |an |the )?", "(?=\\s+(?:job|role|position)\\b)") ||
+    sentence("\\b(?:me|mein) ", "(?=\\s+chahiye\\b)") ||
+    sentence("\\b[Ff]or (?:the|a|an) ", "(?=\\s+(?:role|position)\\b)");
+  return { explicit, company, role };
+}
 export function extract(text: string) {
   const fields: Record<string, string[]> = {};
   for (const [key, re] of Object.entries(patterns))
-    fields[key] = [...text.matchAll(re)].map((m) =>
-      m[0].replace(/[.,!?)]+$/, ""),
-    );
+    fields[key] = [...text.matchAll(re)]
+      .map((m) => m[0].replace(/[.,!?)]+$/, ""))
+      // Technology names such as ASP.NET are not web addresses.
+      .filter((v) => !/^(?:asp|vb|ado)\.net$/i.test(v));
   const prose = text.replace(
     /\S+@\S+|(?:https?:\/\/|www\.)\S+|\b[\w-]+\.[a-z]{2,}\S*/gi,
     " ",
@@ -84,15 +223,7 @@ export function extract(text: string) {
       parts.some((p) => (" " + p + " ").includes(" " + normalize(n) + " ")),
     ),
   );
-  const explicit = text
-    .match(/(?:company|employer)\s*[:=-]\s*((?:dr\.\s*)?[^\n,.;]{1,70})/i)?.[1]
-    ?.trim();
-  const companyCap = "([A-Z][\\w&-]*(?: [A-Z][\\w&-]*){0,4})";
-  const skipNames = /^(?:we|they|you|i|he|she|it|our|our team|this|that|who|currently|urgently|also|here|please|candidates?|freshers?|smes?|msmes?|startups?|mncs?|enterprises?|companies|company|businesses|clients?|partners?|customers?|applicants?|graduates?|teams?|roles?|positions?|india|bangalore|bengaluru|mumbai|pune|hyderabad|chennai|delhi|noida|gurugram|gurgaon|kolkata|southeast asia|sea)$/i;
-  const pickCompany = (s: string | undefined) => {
-    const c = s ? cleanField(s).replace(/\s+(?:team|hiring)$/i, "") : "";
-    return c && !skipNames.test(c) ? c : "";
-  };
+  const post = readPost(text);
   const nonEmployerHosts = /^(?:www\.)?(?:linkedin|lnkd|naukri|indeed|internshala|apna|foundit|shine|glassdoor|instahyre|cutshort|wellfound|hirist|iimjobs|gmail|googlemail|outlook|hotmail|yahoo|ymail|rediffmail|proton|protonmail|icloud|bit|tinyurl|docs\.google|forms\.gle|whatsapp|wa|t|telegram)\./i;
   const domainFallback = (fields.URL ?? [])
     .map((u) => host(u))
@@ -107,32 +238,16 @@ export function extract(text: string) {
       ? known[0].name
       : known.length > 1
         ? ""
-        : pickCompany(
-            prose.match(/\babout\s+([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})(?:\s*\n|\s+is\b|\s+provides\b|\s+builds\b|\s+has\b|\s+-)/i)?.[1],
-          ) ||
-          pickCompany(
-            prose.match(new RegExp("\\b(?:we['’]re|we are)\\s+" + companyCap + "(?:\\s*\\([^)]{2,80}\\))?\\s+(?:is\\s+)?hiring\\b", "i"))?.[1],
-          ) ||
-          pickCompany(
-            prose.match(new RegExp("\\bjoin\\s+the\\s+" + companyCap + "\\s+team\\b", "i"))?.[1],
-          ) ||
-          pickCompany(
-            prose.match(new RegExp("\\b" + companyCap + "\\s+(?:is|are)\\s+(?:hiring|looking for)\\b"))?.[1],
-          ) ||
-          pickCompany(
-            prose.match(new RegExp("\\b(?:from|at|join)\\s+" + companyCap))?.[1],
-          ) ||
-          pickCompany(prose.match(new RegExp("@\\s*" + companyCap))?.[1]) ||
-          pickCompany(
-            prose.match(/\b([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,4})\s+(?:Pvt\.?\s*Ltd\.?|Private Limited|LLP)\b/)?.[1],
-          ) ||
-          pickCompany(domainCompany);
-  fields.Company = [cleanField(explicit ?? inferred).replace(/\s+(?:team|hiring)$/i, "")].filter(Boolean);
+        : post.company || pickCompany(domainCompany);
+  fields.Company = [
+    cleanField(post.explicit || inferred).replace(/\s+(?:team|hiring)$/i, ""),
+  ].filter(Boolean);
   fields.Recruiter = [
     cleanField(
-      text.match(
-        /(?:recruiter|hr|my name is)\s*[:=-]?\s+([A-Za-z]+(?: [A-Z][a-z]+)?)/i,
-      )?.[1] ?? "",
+      text.match(/(?:recruiter|\bhr)(?:\s+name)?\s*[:=-]\s*([a-z]+(?: [a-z]+)?)\b/i)?.[1] ??
+        text.match(/\b[Mm]y name is\s+([A-Z][a-z]+(?: [A-Z][a-z]+)?)/)?.[1] ??
+        text.match(/\b(?:I am|I['\u2019]m|[Tt]his is)\s+([A-Z][a-z]+(?: [A-Z][a-z]+)?)(?=\s+(?:from|at)\b)/)?.[1] ??
+        "",
     ),
   ].filter(Boolean);
   return fields;

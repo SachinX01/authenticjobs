@@ -16,6 +16,7 @@ import {
 } from "./research";
 import type { ResearchState, IncompleteReason } from "../services/research";
 import type { DeepScanSummary, Finding, Level, ScanResult, Source, Status } from "./types";
+import { readPost } from "./scan";
 import { analyzeContacts, mask, type ContactAnalysis } from "./contacts";
 import { decide, evidenceQuality, policyVersion, type Dimension, type Severity } from "./decision";
 import { describePay, experienceOverlaps, parseExperience, parsePay } from "./salary";
@@ -127,13 +128,12 @@ const clip = (s: string, n = 60) => cleanField(s).slice(0, n);
 const safe = (s: string) => (s && !looksPrivate(s) ? s : "");
 
 export function extractDetails(text: string, salary: string[] = []): Details {
-  const role =
-    text.match(/\b(?:role|position|job title|designation|post)\s*[:=-]\s*([^\n,.;]{2,60})/i)?.[1] ??
-    text.match(/\bfor (?:the|a|an) ([A-Z][\w&/+ -]{2,50}?) (?:role|position)\b/)?.[1] ??
-    text.match(/\b(?:[Hh]iring|[Oo]pening for|[Ww]e are hiring)\s+(?:a |an |for (?:a |an |the )?)?([A-Z][\w&/+-]*(?: [A-Z][\w&/+-]*){0,4})/)?.[1] ??
-    "";
+  const role = readPost(text).role;
   const line = text.match(/\b(?:location|city|based in|office in|located in|work location|address)\s*[:=-]?\s*([^\n]{2,90})/i)?.[1] ?? "";
-  const city = citiesIn(line)[0] ?? citiesIn(text)[0] ?? "";
+  // With several cities ("Mumbai & Navi Mumbai"), take the one written first.
+  const firstCity = (s: string) =>
+    s.split(/[&,|/\n]|\band\b/i).flatMap((part) => citiesIn(part))[0];
+  const city = firstCity(line) ?? firstCity(text) ?? "";
   const locality = city
     ? line
         .split(/[,;|]/)
@@ -155,7 +155,7 @@ export function extractDetails(text: string, salary: string[] = []): Details {
         : "";
   const pay = parsePay(text);
   return {
-    role: safe(clip(role)),
+    role: safe(clip(role, 80)),
     city: city ? canonicalCity(city) : "",
     locality: safe(clip(locality, 60)),
     vacancyId: /^\d{10,12}$/.test(vacancyId) ? "" : vacancyId,
