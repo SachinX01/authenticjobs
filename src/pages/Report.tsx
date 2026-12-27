@@ -708,17 +708,6 @@ export function Report({
             <p>{verdict.help}</p>
           </div>
         </div>
-        <VerdictCard key={r.id} report={r} scanned={scanned} />
-        {r.scan.extractedSummary.Hostname && (
-          <strong>Hostname · {r.scan.extractedSummary.Hostname}</strong>
-        )}
-        {r.scan.context && r.scan.context.kind !== "general" && (
-          <p>
-            <strong>Read as · </strong>
-            {r.scan.context.label}{" "}
-            <small>{r.scan.context.normal}</small>
-          </p>
-        )}
         {r.employer && (
           <p className="cta">
             <Official href={r.employer.careersUrl}>Open the official careers page</Official>
@@ -766,6 +755,19 @@ export function Report({
       </section>
 
       <Overview r={r} author={author} />
+      <section className="share" aria-label="Share this result">
+        <VerdictCard key={r.id} report={r} scanned={scanned} />
+        {r.scan.extractedSummary.Hostname && (
+          <strong>Hostname · {r.scan.extractedSummary.Hostname}</strong>
+        )}
+        {r.scan.context && r.scan.context.kind !== "general" && (
+          <p>
+            <strong>Read as · </strong>
+            {r.scan.context.label}{" "}
+            <small>{r.scan.context.normal}</small>
+          </p>
+        )}
+      </section>
       <PostedBy r={r} author={author} />
 
       <section className="act" aria-label="Your options">
@@ -1028,14 +1030,6 @@ export function DetailsForm({
           </select>
         </label>
       </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={details.clientSite}
-          onChange={(e) => change({ clientSite: e.target.checked })}
-        />{" "}
-        Work is at a client site
-      </label>
       <p>
         <small>
           Pay · {details.salary || "Undisclosed"}
@@ -1050,13 +1044,11 @@ export function Consent({
   fields,
   change,
   send,
-  skip,
   decline,
 }: {
   fields: ResearchFields;
   change: (f: ResearchFields) => void;
   send: () => void;
-  skip: () => void;
   decline: () => void;
 }) {
   // Similar names in the curated directory need confirmation first.
@@ -1140,19 +1132,10 @@ export function Consent({
           numbers, payment identifiers or saved jobs.
         </small>
       </article>
-      <label>
-        <input type="checkbox" checked={false} disabled readOnly /> Also
-        allow an AI summary of the public evidence
-        <small>
-          Separate choice. Not available in this build. The report uses a
-          rule-based summary.
-        </small>
-      </label>
       <div className="shortcuts">
         <button className="primary" disabled={!checked.ok || ambiguous} onClick={send}>
           Send and run Deep Scan
         </button>
-        <button onClick={skip}>Continue without public research</button>
         <button onClick={decline}>Don’t send · back to review</button>
       </div>
     </section>

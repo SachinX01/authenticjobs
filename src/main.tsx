@@ -314,11 +314,6 @@ function App() {
                 start();
                 go(5);
               }}
-              skip={() => {
-                stop();
-                setResearch({ state: "incomplete", reason: "declined" });
-                go(5);
-              }}
               decline={() => {
                 stop();
                 setConsenting(false);
