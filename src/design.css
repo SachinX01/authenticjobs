@@ -233,6 +233,19 @@ footer { margin-top: 18px; }
 .recovery ol { padding: 8px 24px 8px 44px; background: var(--surface); border-radius: 12px; }
 .recovery li::marker { font-weight: 800; color: var(--forest); }
 
+/* Secondary buttons need an edge to read as buttons. */
+.panel .shortcuts button:not(.primary),
+.verdict-tools button,
+.research button,
+.community button:not(.primary),
+.aj-row button:not(.primary),
+.aj-caution button:not(.primary),
+.act .help {
+  border: 2px solid var(--forest);
+  color: var(--forest);
+  background: var(--card);
+}
+
 @media (max-width: 1120px) {
   nav button { font-size: 13px; padding: 9px 7px; gap: 5px; }
   .bar { padding-inline: 14px; }
