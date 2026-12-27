@@ -29,6 +29,15 @@ export function allowedLink(url: string, hosts: string[]) {
 }
 
 export const maxBodyBytes = 2048;
+
+// Browsers may call the API only from the app's own origin or an approved one.
+export function crossOrigin(request: Request, allowed: string[]) {
+  const origin = request.headers.get("origin");
+  return (
+    request.headers.get("sec-fetch-site") === "cross-site" ||
+    (!!origin && origin !== new URL(request.url).origin && !allowed.includes(origin))
+  );
+}
 type Log = (event: Record<string, unknown>) => void;
 export interface Cached {
   checks: ResearchCheck[];
@@ -120,7 +129,16 @@ export function createHandler(
     return out;
   }
 
-  return async function handle(
+  // Lets another endpoint share the rate limit and the monthly spending cap.
+  function spend(ip: string): "rate" | "quota" | undefined {
+    if (limited(ip)) return "rate";
+    const month = monthUsage();
+    if (!config.monthlyCallCap || month.calls + 1 > config.monthlyCallCap) return "quota";
+    month.calls += 1;
+    persist();
+  }
+
+  async function handle(
     request: Request,
     { ip }: { ip: string },
   ): Promise<Response> {
@@ -147,11 +165,7 @@ export function createHandler(
     if (url.pathname !== "/api/research") return finish(json(404, { error: "not found" }));
     if (request.method !== "POST")
       return finish(json(405, { error: "method" }, { allow: "POST" }));
-    const origin = request.headers.get("origin");
-    if (
-      request.headers.get("sec-fetch-site") === "cross-site" ||
-      (origin && origin !== url.origin && !config.allowedOrigins.includes(origin))
-    )
+    if (crossOrigin(request, config.allowedOrigins))
       return finish(json(403, { error: "origin" }));
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? ""))
       return finish(json(415, { error: "content type" }));
@@ -257,5 +271,6 @@ export function createHandler(
       });
       return respond(checks, { complete: false, reason }, reason);
     }
-  };
+  }
+  return Object.assign(handle, { spend });
 }

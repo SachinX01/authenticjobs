@@ -38,7 +38,7 @@ const store = {
   },
 };
 const handle = createHandler(config, provider, { store });
-const handleExtract = createExtractHandler(config, process.env.TAVILY_API_KEY);
+const handleExtract = createExtractHandler(config, process.env.TAVILY_API_KEY, fetch, handle.spend);
 const host = process.env.HOST || "127.0.0.1";
 const port = Number(process.env.PORT || 8787);
 const trustProxy = process.env.RESEARCH_TRUST_PROXY === "1";
@@ -129,11 +129,8 @@ const server = createServer(async (req, res) => {
       signal: controller.signal,
     });
     const isExtract = new URL(request.url).pathname === "/api/extract";
-    const response = isExtract
-      ? await handleExtract(request)
-      : await handle(request, {
-          ip: forwarded || req.socket.remoteAddress || "unknown",
-        });
+    const client = { ip: forwarded || req.socket.remoteAddress || "unknown" };
+    const response = await (isExtract ? handleExtract : handle)(request, client);
     if (res.destroyed) return;
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));

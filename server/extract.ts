@@ -2,6 +2,7 @@
 // Uses Tavily Extract when configured with TAVILY_API_KEY and paid calls
 // enabled; never fetches arbitrary private/loopback addresses (SSRF guard).
 import type { ResearchConfig } from "./config.ts";
+import { crossOrigin } from "./handler.ts";
 
 const maxChars = 30_000;
 
@@ -122,9 +123,15 @@ export function createExtractHandler(
   config: ResearchConfig,
   apiKey: string | undefined,
   fetcher: typeof fetch = fetch,
+  // Charges one call against the limits shared with research.
+  spend?: (ip: string) => "rate" | "quota" | undefined,
 ) {
-  return async function handleExtract(req: Request): Promise<Response> {
+  return async function handleExtract(req: Request, { ip = "unknown" } = {}): Promise<Response> {
     if (req.method !== "POST") return json(405, { ok: false, error: "Method not allowed." });
+    if (crossOrigin(req, config.allowedOrigins))
+      return json(403, { ok: false, error: "Request not allowed from this site.", fallback: true });
+    if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? ""))
+      return json(415, { ok: false, error: "Invalid request." });
     let body: { url?: unknown };
     try {
       body = (await req.json()) as { url?: unknown };
@@ -141,6 +148,17 @@ export function createExtractHandler(
         fallback: true,
       });
     }
+
+    const blocked = spend?.(ip);
+    if (blocked)
+      return json(429, {
+        ok: false,
+        error:
+          blocked === "rate"
+            ? "Too many link requests. Wait a minute, or paste the job text instead."
+            : "The link reading limit for this month is used up. Paste the job text instead.",
+        fallback: true,
+      });
 
     const signal = AbortSignal.any([
       req.signal,
