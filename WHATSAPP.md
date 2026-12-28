@@ -16,7 +16,7 @@ The WhatsApp text goes through the same scan, local report and concern policy as
 
 ## Windows PowerShell
 
-Use Node 26 as for the website. From a fresh checkout run `npm.cmd ci` in the repository first. The official Twilio SDK is already included in the manifest.
+Use Node 24.21 or newer, as for the website. From a fresh checkout run `npm.cmd ci` in the repository first. The official Twilio SDK is already included in the manifest.
 
 ### Terminal 1 • HTTPS tunnel
 
@@ -38,7 +38,7 @@ Keep it open. Copy the HTTPS forwarding origin. The [inspect flag](https://ngrok
 ### Terminal 2 • Configure and start the Node webhook
 
 ```powershell
-Set-Location C:\Authenticate_Jobs
+Set-Location C:\path\to\authenticjobs
 if (!(Test-Path .env.whatsapp.local)) { Copy-Item .env.example .env.whatsapp.local }
 notepad .env.whatsapp.local
 ```
