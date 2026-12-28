@@ -12,14 +12,14 @@ The new command starts the last two listeners in one Node process. The demo copy
 
 ## Current PC only
 
-Use Node 26 and the existing working .env.whatsapp.local. If starting on a fresh checkout, run `npm.cmd ci` first and follow [WhatsApp setup](WHATSAPP.md). Do not replace a working environment file.
+Use Node 24.21 or newer and the existing working .env.whatsapp.local. If starting on a fresh checkout, run `npm.cmd ci` first and follow [WhatsApp setup](WHATSAPP.md). Do not replace a working environment file.
 
 1. Keep the current ngrok connection to port 8790 and your existing Twilio POST URL. If starting a new tunnel use `ngrok http 8790 --inspect=false` in its own terminal. Check that TWILIO_WEBHOOK_URL and Twilio's configured URL both equal the forwarding HTTPS origin plus /api/whatsapp/webhook.
 2. Stop only the existing `npm run whatsapp` process with Ctrl+C in its terminal to free port 8790. Leave the existing website on 8787 running.
 3. Run the following in PowerShell.
 
 ```powershell
-Set-Location C:\Authenticate_Jobs
+Set-Location C:\path\to\authenticjobs
 npm.cmd run whatsapp:live
 ```
 
@@ -66,7 +66,7 @@ Follow Tailscale's setup prompt if needed. Leave this terminal running. It print
 In the project terminal run the following.
 
 ```powershell
-Set-Location C:\Authenticate_Jobs
+Set-Location C:\path\to\authenticjobs
 notepad .env.whatsapp.local
 ```
 
@@ -86,7 +86,7 @@ Optional settings include WHATSAPP_LIVE_PORT (default 8791) and WHATSAPP_LIVE_KE
 Stop any old WhatsApp Node process with Ctrl+C. If the PC-only demo is running, restart it after editing settings. Keep ngrok, Tailscale and the PC awake throughout the presentation.
 
 ```powershell
-Set-Location C:\Authenticate_Jobs
+Set-Location C:\path\to\authenticjobs
 npm.cmd run whatsapp:live
 ```
 

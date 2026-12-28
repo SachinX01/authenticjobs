@@ -1,6 +1,6 @@
 # Private community reporting
 
-Use a single Node 26.13 server with a durable private local volume. SQLite stores all records and encrypted evidence together. No Firebase database, research provider, object bucket or paid service is required. Static hosting still runs local scans. Community requests require the Node routes on the browser's origin. A static build served from Firebase alone cannot save or check reports.
+Use a single Node 24.21 or newer server with a durable private local volume. SQLite stores all records and encrypted evidence together. No Firebase database, research provider, object bucket or paid service is required. Static hosting still runs local scans. Community requests require the Node routes on the browser's origin. A static build served from Firebase alone cannot save or check reports.
 
 ## Local setup
 

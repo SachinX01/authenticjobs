@@ -11,3 +11,4 @@ pilot/private/
 *.zip
 dist-demo/
 .cache/
+!.env.research.example
