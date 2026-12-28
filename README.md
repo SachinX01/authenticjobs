@@ -207,3 +207,7 @@ Local scans stay in the browser. Public research shows the exact fields and asks
 ## AI disclosure
 
 We used AI tools (Kiro and OpenAI Codex) to help write code, tests and documentation.
+
+## License
+
+[MIT](LICENSE)
